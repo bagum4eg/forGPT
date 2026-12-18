@@ -1,0 +1,4267 @@
+'Option Explicit
+Sub a_refresh()
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+
+End Sub
+Sub add_shops_columns(ByVal name As String, Optional cell_1 As Integer = 20)
+    Dim number, colwid As Integer
+    Dim formula_1, formula_2 As String
+    
+    If name = "CC" Or name = "A5" Then
+        number = 6
+        colwid = 4
+        formula_1 = "=IF(SUM(RC7:RC9)=RC6,TRUE,FALSE)"
+        formula_2 = "=RC" & CStr(cell_1 + 2)
+    ElseIf name = "USBMag" Then
+        number = 3
+        colwid = 4
+        formula_1 = "=IF(SUM(RC4:RC6)=RC3,TRUE,FALSE)"
+        formula_2 = "=RC" & CStr(cell_1 + 2)
+    End If
+    
+    
+    Columns(number + 1).Select
+    Selection.Insert Shift:=xlToRight, CopyOrigin:=xlFormatFromLeftOrAbove
+    With Selection.Interior
+        .PatternColorIndex = xlAutomatic
+        .Color = 65535
+        .TintAndShade = 0
+        .PatternTintAndShade = 0
+    End With
+    Columns(number + 2).Select
+    Selection.Insert Shift:=xlToRight, CopyOrigin:=xlFormatFromLeftOrAbove
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent1
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    Columns(number + 3).Select
+    Selection.Insert Shift:=xlToRight, CopyOrigin:=xlFormatFromLeftOrAbove
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent2
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    
+    Range(Range("B2"), Range("b65536").End(xlUp)).Offset(, cell_1).Select
+    Selection.FormulaR1C1 = formula_1
+    Selection.Columns.item(1).EntireColumn.Hidden = True
+    
+    Columns(number).Select
+    Application.CutCopyMode = False
+    Selection.FormatConditions.Add Type:=xlExpression, Formula1:=formula_2
+    Selection.FormatConditions(Selection.FormatConditions.Count).SetFirstPriority
+    With Selection.FormatConditions(1).Interior
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent3
+        .TintAndShade = 0.399945066682943
+    End With
+    Selection.FormatConditions(1).StopIfTrue = False
+    
+    
+    
+    Columns("F:I").ColumnWidth = colwid
+End Sub
+
+
+Sub addrows_t()
+    Dim lastRow As Long
+    Dim lastcol As Long
+    Dim srcData As Variant
+    Dim result() As Variant
+    Dim r As Long, c As Long
+    Dim i As Long
+    Dim arr As Variant
+    Dim k As Long
+    Dim cleanStr As String
+    
+    Application.Calculation = xlCalculationManual
+    
+    lastRow = Cells(rows.Count, 5).End(xlUp).Row
+    lastcol = Cells(2, Columns.Count).End(xlToLeft).Column
+    
+    srcData = Range(Cells(2, 1), Cells(lastRow, lastcol)).value
+    
+    ReDim result(1 To 1, 1 To lastcol)
+    k = 0
+    
+    For r = 1 To UBound(srcData, 1)
+        
+        cleanStr = Trim(srcData(r, 5))
+        
+        If cleanStr <> "" Then
+            
+            If Right(cleanStr, 1) = "," Then
+                cleanStr = Left(cleanStr, Len(cleanStr) - 1)
+            End If
+            
+            arr = Split(cleanStr, ",")
+            
+            For i = 0 To UBound(arr)
+                
+                k = k + 1
+                ReDim Preserve result(1 To k, 1 To lastcol)
+                
+                For c = 1 To lastcol
+                    result(k, c) = srcData(r, c)
+                Next c
+                
+                result(k, 5) = Trim(arr(i))
+                
+            Next i
+            
+        Else
+            
+            k = k + 1
+            ReDim Preserve result(1 To k, 1 To lastcol)
+            
+            For c = 1 To lastcol
+                result(k, c) = srcData(r, c)
+            Next c
+            
+        End If
+        
+    Next r
+    
+    Range(Cells(2, 1), Cells(lastRow, lastcol)).ClearContents
+    Range(Cells(2, 1), Cells(1 + k, lastcol)).value = result
+    
+    Application.Calculation = xlCalculationAutomatic
+End Sub
+
+
+
+'====================================================================
+' ДОБАВЛЕНИЕ В COLLECTION БЕЗ ДУБЛЕЙ
+'====================================================================
+
+Private Sub AddUniqueCollection( _
+            ByVal col As Collection, _
+            ByVal value As String)
+
+    Dim item As Variant
+
+    value = Trim$(value)
+
+    If Len(value) = 0 Then Exit Sub
+
+
+    For Each item In col
+
+        If CStr(item) = value Then
+
+            Exit Sub
+
+        End If
+
+    Next item
+
+
+    col.Add value
+
+End Sub
+Sub ChangeColorAndSize(Optional ByVal name As String = "", Optional ByVal lastRow As Long = 0)
+
+    Dim ws As Worksheet: Set ws = ActiveSheet
+    Dim col As Long
+    Dim sizes As Variant
+    Dim rng As Range
+    Dim fc As FormatCondition
+
+    ' Сначала устанавливаем базовый стиль книги
+    With ActiveWorkbook.Styles("Normal").Font
+        .name = "Arial"
+        .Size = 8
+    End With
+    
+    ' Затем форматируем лист
+    With ws.Cells
+        .Font.name = "Arial"
+        .Font.Size = 8
+        .RowHeight = 12.75
+    End With
+
+    ' lastRow (если не передали)
+    If lastRow < 2 Then lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    If lastRow < 2 Then Exit Sub
+
+    ' --- Заливка G:H:I (7:8:9) ---
+    With ws.Range(ws.Cells(1, 7), ws.Cells(lastRow, 7)).Interior
+        .PatternColorIndex = xlAutomatic
+        .Color = 65535
+        .TintAndShade = 0
+        .PatternTintAndShade = 0
+    End With
+
+    With ws.Range(ws.Cells(1, 8), ws.Cells(lastRow, 8)).Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent1
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+
+    With ws.Range(ws.Cells(1, 9), ws.Cells(lastRow, 9)).Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent2
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+
+    ' --- Ширины колонок ---
+    If name = "" Then
+        sizes = Array(0, 0.73, 63, 11, 4.5, 4.5, 4, 4, 4, 4, 6, 8.5, 11, 2, 8, 8, 8, 8)
+    Else
+        sizes = Array(0, 0.73, 63, 11, 4.5, 4.5, 4, 4, 4, 4, 6, 6, 11, 6, 6, 6, 8)
+    End If
+
+    For col = 1 To UBound(sizes)
+        ws.Columns(col).ColumnWidth = sizes(col)
+    Next col
+
+    ' --- Проверка (формула) в колонке 17 (Q), скрываем колонку ---
+    Set rng = ws.Range(ws.Cells(2, 17), ws.Cells(lastRow, 17))
+    rng.FormulaR1C1 = "=IF(SUM(RC7:RC9)=RC6,TRUE,FALSE)"
+    ws.Columns(17).Hidden = True
+
+    ' --- Условное форматирование для колонки 6 (F2:FlastRow) по RC17 ---
+    Set rng = ws.Range(ws.Cells(2, 6), ws.Cells(lastRow, 6))
+    Set fc = rng.FormatConditions.Add(Type:=xlExpression, Formula1:="=ЕСЛИ(СУММ(RC7:RC9)=RC6;ИСТИНА;ЛОЖЬ)")
+    fc.SetFirstPriority
+    With fc.Interior
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent3
+        .TintAndShade = 0.399945066682943
+    End With
+    fc.StopIfTrue = False
+
+    ' --- Жирный + центр для F:I (в пределах данных) ---
+    With ws.Range(ws.Cells(2, 6), ws.Cells(lastRow, 9))
+        .Font.Bold = True
+        .HorizontalAlignment = xlCenter
+    End With
+
+    ' --- Условное форматирование для колонки 2 (B2:BlastRow) по RC17 ---
+    Set rng = ws.Range(ws.Cells(2, 2), ws.Cells(lastRow, 2))
+    Set fc = rng.FormatConditions.Add(Type:=xlExpression, Formula1:="=ЕСЛИ(СУММ(RC7:RC9)=RC6;ИСТИНА;ЛОЖЬ)")
+    fc.SetFirstPriority
+    With fc.Interior
+        .PatternColorIndex = xlAutomatic
+        .Color = 65535
+        .TintAndShade = 0
+        .PatternTintAndShade = 0
+    End With
+    fc.StopIfTrue = False
+
+    ' --- Форматы чисел / размеры шрифта (в пределах данных) ---
+    Union( _
+        ws.Range(ws.Cells(2, 3), ws.Cells(lastRow, 3)), _
+        ws.Range(ws.Cells(2, 6), ws.Cells(lastRow, 9)), _
+        ws.Range(ws.Cells(2, 12), ws.Cells(lastRow, 12)), _
+        ws.Range(ws.Cells(2, 16), ws.Cells(lastRow, 16)) _
+    ).NumberFormat = "0"
+
+    Union( _
+        ws.Range(ws.Cells(2, 10), ws.Cells(lastRow, 11)), _
+        ws.Range(ws.Cells(2, 13), ws.Cells(lastRow, 15)) _
+    ).NumberFormat = "0.0"
+
+    Union( _
+        ws.Range(ws.Cells(2, 3), ws.Cells(lastRow, 5)), _
+        ws.Range(ws.Cells(2, 12), ws.Cells(lastRow, 12)) _
+    ).Font.Size = 7
+
+    Union( _
+        ws.Range(ws.Cells(2, 1), ws.Cells(lastRow, 2)), _
+        ws.Range(ws.Cells(2, 6), ws.Cells(lastRow, 9)) _
+    ).Font.Size = 9
+
+    ' --- Дубликаты (розовым) для штрихкодов ---
+    Set rng = Union( _
+        ws.Range(ws.Cells(2, 3), ws.Cells(lastRow, 3)), _
+        ws.Range(ws.Cells(1, 12), ws.Cells(lastRow, 12)) _
+    )
+
+    With rng.FormatConditions.AddUniqueValues
+        .SetFirstPriority
+        .DupeUnique = xlDuplicate
+        .Font.Color = -16383844
+        .Interior.Color = 13551615
+        .StopIfTrue = False
+    End With
+    
+    If LCase(Trim(name)) = "opt2b" Then
+        Set rng = ws.Range(ws.Cells(2, 4), ws.Cells(lastRow, 4))
+        Set fc = rng.FormatConditions.Add( _
+            Type:=xlExpression, _
+            Formula1:="=И(RC4<>"""";СУММ(--ЕЧИСЛО(ПОИСК(RC4;R1C13:R" & lastRow & "C13)))>0)")
+        fc.SetFirstPriority
+        With fc.Interior
+            .PatternColorIndex = xlAutomatic
+            .ThemeColor = xlThemeColorAccent2
+            .TintAndShade = 0
+        End With
+    End If
+
+End Sub
+
+Sub cleaning_NEW_12sale()
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    Dim name As String
+    Dim lastRow As Long
+    Dim num As Variant
+    
+    name = "12sale"
+    num = GetNumberAndDate(name)
+    
+    With ws.Cells
+        .UnMerge
+        .Font.Size = 8
+        .RowHeight = 12.75
+        .EntireColumn.ColumnWidth = 1
+    End With
+    
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    
+    If lastRow < 2 Then lastRow = 2
+    
+    If name = "vovchik" Then
+        'УдалениеПустыхСтрок
+        ClearEmptyRows
+        'обновляем lastRow
+        lastRow = ws.Cells(ws.rows.Count, 21).End(xlUp).Row
+    End If
+    
+    ws.Columns(1).Resize(, 11).Insert Shift:=xlToRight
+    
+    'переносим столбцы
+    col_transfer name, lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    
+    ws.rows(lastRow + 1 & ":" & lastRow + 50).Delete
+    ws.Range(ws.Columns(13), ws.Columns(50)).Delete
+    
+    'красим и меняем шрифты
+    ChangeColorAndSize name, lastRow
+    
+    'перенести в коррекцию
+    Dim headers As Variant
+    headers = Array(, " ", "Наименование", "ШК", "Бренд", _
+                    "Арт", "Кол", "Кан", "Хим", "1м", "Цена", _
+                    "Сум", " ", "х1,5", "х1,65", "х2", " ")
+    
+    For i = 1 To UBound(headers)
+        With ws.Cells(1, i)
+            .value = headers(i)
+            .Font.Size = 7
+            .HorizontalAlignment = xlCenter
+        End With
+    Next i
+    
+    'чистим кавчки
+    УбратьКавычки2столбик lastRow
+    
+    'создаем фильтр
+    FilterRows name, lastRow
+    
+    'закреп верхней строки
+    Freeeeez
+    
+    'коэффициенты
+    coefficienti name, lastRow
+    
+    'разделяем ШК по дублям строк
+    splitBarcodes_duplicateRows name
+    
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    'сохраняем готовый файл
+    Save_As name, num
+End Sub
+    
+Sub cleaning_NEW_A5()
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    Dim name As String
+    Dim lastRow As Long
+    Dim num As Variant
+    
+    name = "a5"
+    num = GetNumberAndDate(name)
+    
+    With ws.Cells
+        .UnMerge
+        .Font.Size = 8
+        .RowHeight = 12.75
+        .EntireColumn.ColumnWidth = 1
+    End With
+
+    rows("1:7").Delete Shift:=xlUp
+
+    lastRow = ws.Cells(ws.rows.Count, 5).End(xlUp).Row
+    
+    If lastRow < 2 Then lastRow = 2
+    
+    If name = "vovchik" Then
+        'УдалениеПустыхСтрок
+        Call ClearEmptyRows
+        'обновляем lastRow
+        lastRow = ws.Cells(ws.rows.Count, 21).End(xlUp).Row
+    End If
+    
+    ws.Columns(1).Resize(, 11).Insert Shift:=xlToRight
+    
+    'переносим столбцы
+    Call col_transfer(name, lastRow)
+        
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+    
+    ws.rows(lastRow + 1 & ":" & lastRow + 50).Delete
+    ws.Range(ws.Columns(13), ws.Columns(50)).Delete
+    
+    Call Name_Art_Prod(lastRow)
+     
+    'создаем фильтр
+    FilterRows name, lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+    
+    'красим и меняем шрифты
+    Call ChangeColorAndSize(name, lastRow)
+    
+    'перенести в коррекцию
+    Dim headers As Variant
+    headers = Array(, " ", "Наименование", "ШК", "Бренд", _
+                    "Арт", "Кол", "Кан", "Хим", "1м", "Цена", _
+                    "Сум", " ", "х1,65", "х1,85", "х2.1", " ")
+    
+    For i = 1 To UBound(headers)
+        With ws.Cells(1, i)
+            .value = headers(i)
+            .Font.Size = 7
+            .HorizontalAlignment = xlCenter
+        End With
+    Next i
+    
+    'чистим кавчки
+    УбратьКавычки2столбик lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+    
+    'закреп верхней строки
+    Freeeeez
+    
+    'коэффициенты
+    coefficienti name, lastRow
+    
+    CorrectionTable name
+
+    'разделяем ШК по дублям строк
+    splitBarcodes_duplicateRows name
+    
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    'сохраняем готовый файл
+    Save_As name, num, lastRow
+End Sub
+
+Sub cleaning_NEW_A5_mark()
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    Dim name As String
+    Dim lastRow As Long
+    Dim num As Variant
+    
+    name = "a5_mark"
+    num = GetNumberAndDate(name)
+    
+    With ws.Cells
+        .UnMerge
+        .Font.Size = 8
+        .RowHeight = 12.75
+        .EntireColumn.ColumnWidth = 1
+    End With
+    
+    rows(6).Delete Shift:=xlUp
+    rows("1:4").Delete Shift:=xlUp
+    
+    lastRow = ws.Cells(ws.rows.Count, 5).End(xlUp).Row
+    
+    If lastRow < 2 Then lastRow = 2
+    
+    If name = "vovchik" Then
+        'УдалениеПустыхСтрок
+        Call ClearEmptyRows
+        'обновляем lastRow
+        lastRow = ws.Cells(ws.rows.Count, 21).End(xlUp).Row
+    End If
+    
+    ws.Columns(1).Resize(, 11).Insert Shift:=xlToRight
+    
+    'переносим столбцы
+    Call col_transfer(name, lastRow)
+        
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+    
+    ws.rows(lastRow + 1 & ":" & lastRow + 50).Delete
+    ws.Range(ws.Columns(13), ws.Columns(50)).Delete
+    
+    Call Name_Art_Prod(lastRow)
+     
+    'создаем фильтр
+    FilterRows name, lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+    
+    'красим и меняем шрифты
+    Call ChangeColorAndSize(name, lastRow)
+    
+    'перенести в коррекцию
+    Dim headers As Variant
+    headers = Array(, " ", "Наименование", "ШК", "Бренд", _
+                    "Арт", "Кол", "Кан", "Хим", "1м", "Цена", _
+                    "Сум", " ", "х1,65", "х1,85", "х2.1", " ")
+    Dim i As Long
+    For i = 1 To UBound(headers)
+        With ws.Cells(1, i)
+            .value = headers(i)
+            .Font.Size = 7
+            .HorizontalAlignment = xlCenter
+        End With
+    Next i
+    
+    'чистим кавчки
+    УбратьКавычки2столбик lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+    
+    'закреп верхней строки
+    Freeeeez
+    
+    'коэффициенты
+    coefficienti name, lastRow
+    
+    CorrectionTable name
+
+    'разделяем ШК по дублям строк
+    splitBarcodes_duplicateRows name
+    
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    'сохраняем готовый файл
+    Save_As name, num, lastRow
+End Sub
+
+Sub cleaning_NEW_kontur_old()
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    Dim name As String
+    Dim lastRow As Long
+    Dim num As Variant
+    
+    name = "kontur"
+    num = GetNumberAndDate(name)
+    
+    With ws.Cells
+        .UnMerge
+        .Font.Size = 8
+        .RowHeight = 12.75
+        .EntireColumn.ColumnWidth = 1
+    End With
+    
+    rows("1:11").Delete Shift:=xlUp
+    
+    lastRow = ws.Cells(ws.rows.Count, 6).End(xlUp).Row
+    
+    If lastRow < 2 Then lastRow = 2
+    
+    If name = "vovchik" Then
+        'УдалениеПустыхСтрок
+        ClearEmptyRows
+        'обновляем lastRow
+        lastRow = ws.Cells(ws.rows.Count, 21).End(xlUp).Row
+    End If
+    
+    ws.Columns(1).Resize(, 11).Insert Shift:=xlToRight
+    
+    'переносим столбцы
+    col_transfer name, lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    
+    ws.rows(lastRow + 1 & ":" & lastRow + 50).Delete
+    ws.Range(ws.Columns(13), ws.Columns(50)).Delete
+    
+    'создаем фильтр
+    FilterRows name, lastRow
+    
+    'красим и меняем шрифты
+    ChangeColorAndSize name
+    
+    'перенести в коррекцию
+    Dim headers As Variant
+    headers = Array(, " ", "Наименование", "ШК", "Бренд", _
+                    "Арт", "Кол", "Кан", "Хим", "1м", "Цена", _
+                    "Сум", " ", "х1,5", "х1,65", "х2", " ")
+    
+    For i = 1 To UBound(headers)
+        With ws.Cells(1, i)
+            .value = headers(i)
+            .Font.Size = 7
+            .HorizontalAlignment = xlCenter
+        End With
+    Next i
+    
+    'чистим кавчки
+    УбратьКавычки2столбик lastRow
+    
+    'закреп верхней строки
+    Freeeeez
+    
+    'коэффициенты
+    coefficienti name
+    
+    'разделяем ШК по дублям строк
+    splitBarcodes_duplicateRows name
+    
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    'сохраняем готовый файл
+    Save_As name, num
+End Sub
+
+
+
+'====================================================================
+' ОСНОВНАЯ ПРОЦЕДУРА
+'====================================================================
+
+Sub cleaning_NEW_lightpack_xml()
+
+    Dim oldScreenUpdating As Boolean
+    Dim oldCalculation As XlCalculation
+    Dim oldEnableEvents As Boolean
+
+    Dim wb As Workbook
+    Set wb = Workbooks.Add
+    
+    Dim ws As Worksheet
+    Set ws = wb.ActiveSheet
+    
+    
+    Dim name As String
+    Dim lastRow As Long
+    Dim num As Variant
+
+    On Error GoTo ErrorHandler
+
+    '------------------------------------------------------------
+    ' Сохраняем настройки Excel
+    '------------------------------------------------------------
+
+    oldScreenUpdating = Application.ScreenUpdating
+    oldCalculation = Application.Calculation
+    oldEnableEvents = Application.EnableEvents
+
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+
+
+    name = "lightpack"
+
+
+    '============================================================
+    ' ИМПОРТ XML
+    '============================================================
+
+    num = ImportLightpackXML(ws)
+
+    If IsEmpty(num) Then GoTo ExitPoint
+
+
+    '============================================================
+    ' LAST ROW
+    '============================================================
+
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+
+
+    '============================================================
+    ' ФИЛЬТР
+    '============================================================
+
+    FilterRows name, lastRow
+
+
+    '============================================================
+    ' LAST ROW
+    '============================================================
+
+    lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+
+
+    '============================================================
+    ' ЦВЕТА / ШРИФТЫ
+    '============================================================
+
+    Call ChangeColorAndSize(name, lastRow)
+
+
+    '============================================================
+    ' ЗАГОЛОВКИ
+    '============================================================
+
+    Dim headers As Variant
+    Dim i As Long
+
+    headers = Array(, " ", "Наименование", "ШК", "Бренд", _
+                    "Арт", "Кол", "Кан", "Хим", "1м", "Цена", _
+                    "Сум", " ", "х1,3", "х1,5", "х1,65", " ")
+
+    For i = 1 To UBound(headers)
+
+        With ws.Cells(1, i)
+            .value = headers(i)
+            .Font.Size = 7
+            .HorizontalAlignment = xlCenter
+        End With
+
+    Next i
+
+
+    '============================================================
+    ' УБИРАЕМ КАВЫЧКИ
+    '============================================================
+
+    УбратьКавычки2столбик lastRow
+
+
+    '============================================================
+    ' LAST ROW
+    '============================================================
+
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+
+
+    '============================================================
+    ' ЗАКРЕП ВЕРХНЕЙ СТРОКИ
+    '============================================================
+
+    Freeeeez
+
+
+    '============================================================
+    ' КОЭФФИЦИЕНТЫ
+    '============================================================
+
+    coefficienti name, lastRow
+
+
+    '============================================================
+    ' РАЗДЕЛЯЕМ ШК ПО ДУБЛЯМ
+    '============================================================
+
+    splitBarcodes_duplicateRows name
+
+
+    '============================================================
+    ' СОХРАНЯЕМ
+    '============================================================
+
+    Save_As name, num, lastRow
+
+
+ExitPoint:
+
+    Application.ScreenUpdating = oldScreenUpdating
+    Application.Calculation = oldCalculation
+    Application.EnableEvents = oldEnableEvents
+
+    Exit Sub
+
+
+ErrorHandler:
+
+    Application.ScreenUpdating = oldScreenUpdating
+    Application.Calculation = oldCalculation
+    Application.EnableEvents = oldEnableEvents
+
+    MsgBox "Ошибка " & Err.number & vbCrLf & vbCrLf & _
+           Err.Description, _
+           vbCritical, _
+           "Импорт XML"
+
+End Sub
+
+
+Sub cleaning_NEW_LOFT()
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    Dim name As String
+    Dim lastRow As Long
+    Dim num As Variant
+    
+    name = "loft"
+    num = GetNumberAndDate(name)
+    
+    With ws.Cells
+        .UnMerge
+        .Font.Size = 8
+        .RowHeight = 12.75
+        .EntireColumn.ColumnWidth = 1
+    End With
+    
+    rows("1:7").Delete Shift:=xlUp
+    
+    lastRow = ws.Cells(ws.rows.Count, 4).End(xlUp).Row
+    
+    If lastRow < 2 Then lastRow = 2
+    
+    If name = "vovchik" Then
+        'УдалениеПустыхСтрок
+        ClearEmptyRows
+    End If
+    
+    ws.Columns(1).Resize(, 11).Insert Shift:=xlToRight
+    
+    'переносим столбцы
+    col_transfer name, lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    
+    ws.rows(lastRow + 1 & ":" & lastRow + 50).Delete
+    ws.Range(ws.Columns(13), ws.Columns(50)).Delete
+    
+    'красим и меняем шрифты
+    ChangeColorAndSize name, lastRow
+    
+    'перенести в коррекцию
+    Dim headers As Variant
+    headers = Array(, " ", "Наименование", "ШК", "Бренд", _
+                    "Арт", "Кол", "Кан", "Хим", "1м", "Цена", _
+                    "Сум", " ", "х1,5", "х1,65", "х2", " ")
+    
+    For i = 1 To UBound(headers)
+        With ws.Cells(1, i)
+            .value = headers(i)
+            .Font.Size = 7
+            .HorizontalAlignment = xlCenter
+        End With
+    Next i
+    
+    'чистим кавчки
+    УбратьКавычки2столбик lastRow
+    
+    'создаем фильтр
+    FilterRows name, lastRow
+    
+    'закреп верхней строки
+    Freeeeez
+    
+    'коэффициенты
+    coefficienti name, lastRow
+    
+    'разделяем ШК по дублям строк
+    splitBarcodes_duplicateRows name
+    
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    'сохраняем готовый файл
+    Save_As name, num
+End Sub
+Sub cleaning_NEW_opt2b_notUPD()
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    Dim name As String
+    Dim lastRow As Long
+    Dim num As Variant
+    
+    name = "opt2b"
+    num = GetNumberAndDate(name)
+    
+    With ws.Cells
+        .UnMerge
+        .Font.Size = 8
+        .RowHeight = 12.75
+        .EntireColumn.ColumnWidth = 1
+    End With
+
+    lastRow = ws.Cells(ws.rows.Count, 5).End(xlUp).Row
+    
+    If lastRow < 2 Then lastRow = 2
+    
+    If name = "vovchik" Then
+        'УдалениеПустыхСтрок
+        Call ClearEmptyRows
+        'обновляем lastRow
+        lastRow = ws.Cells(ws.rows.Count, 21).End(xlUp).Row
+    End If
+    
+    ws.Columns(1).Resize(, 11).Insert Shift:=xlToRight
+    
+    'переносим столбцы
+    Call col_transfer(name, lastRow)
+        
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    
+    ws.rows(lastRow + 1 & ":" & lastRow + 50).Delete
+    ws.Range(ws.Columns(13), ws.Columns(50)).Delete
+    
+    'создаем фильтр
+    FilterRows name, lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+    
+    'красим и меняем шрифты
+    Call ChangeColorAndSize(name, lastRow)
+    
+    'перенести в коррекцию
+    Dim headers As Variant
+    headers = Array(, " ", "Наименование", "ШК", "Бренд", _
+                    "Арт", "Кол", "Кан", "Хим", "1м", "Цена", _
+                    "Сум", " ", "х1,3", "х1,5", "х1,65", " ")
+    
+    For i = 1 To UBound(headers)
+        With ws.Cells(1, i)
+            .value = headers(i)
+            .Font.Size = 7
+            .HorizontalAlignment = xlCenter
+        End With
+    Next i
+    
+    'чистим кавчки
+    УбратьКавычки2столбик lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    
+    'закреп верхней строки
+    Freeeeez
+    
+    'коэффициенты
+    coefficienti name, lastRow
+    
+    'разделяем ШК по дублям строк
+    splitBarcodes_duplicateRows name
+    
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    'сохраняем готовый файл
+    Save_As name, num, lastRow
+End Sub
+Sub cleaning_NEW_sklad10()
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    Dim name As String
+    Dim lastRow As Long
+    Dim num As Variant
+    
+    name = "sklad10"
+    num = GetNumberAndDate(name)
+    
+    With ws.Cells
+        .UnMerge
+        .Font.Size = 8
+        .RowHeight = 12.75
+        .EntireColumn.ColumnWidth = 1
+    End With
+    
+    rows("1:5").Delete Shift:=xlUp
+    
+    lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+    
+    ws.Columns(1).Resize(, 11).Insert Shift:=xlToRight
+    
+    'переносим столбцы
+    Call col_transfer(name, lastRow)
+        
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    
+    ws.rows(lastRow + 1 & ":" & lastRow + 50).Delete
+    ws.Range(ws.Columns(13), ws.Columns(50)).Delete
+    
+    'создаем фильтр
+    FilterRows name, lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+    
+    'красим и меняем шрифты
+    Call ChangeColorAndSize(name, lastRow)
+    
+    'перенести в коррекцию
+    Dim headers As Variant
+    headers = Array(, " ", "Наименование", "ШК", "Бренд", _
+                    "Арт", "Кол", "Кан", "Хим", "1м", "Цена", _
+                    "Сум", " ", "х1,65", "х1,85", "х2.1", " ")
+    Dim i As Long
+    For i = 1 To UBound(headers)
+        With ws.Cells(1, i)
+            .value = headers(i)
+            .Font.Size = 7
+            .HorizontalAlignment = xlCenter
+        End With
+    Next i
+    
+    'чистим кавчки
+    УбратьКавычки2столбик lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+    
+    'закреп верхней строки
+    Freeeeez
+    
+    'коэффициенты
+    'coefficienti name, lastRow
+    
+    'CorrectionTable name
+
+    'разделяем ШК по дублям строк
+    'splitBarcodes_duplicateRows name
+    
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    'сохраняем готовый файл
+    Save_As name, num, lastRow
+End Sub
+
+Sub cleaning_NEW_kontur()
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    Dim name As String
+    Dim lastRow As Long
+    Dim num As Variant
+    
+    name = "kontur"
+    num = GetNumberAndDate(name)
+    
+    With ws.Cells
+        .UnMerge
+        .Font.Size = 8
+        .RowHeight = 12.75
+        .EntireColumn.ColumnWidth = 1
+    End With
+    
+    rows("14").Delete Shift:=xlUp
+    rows("1:12").Delete Shift:=xlUp
+    
+    lastRow = ws.Cells(ws.rows.Count, 8).End(xlUp).Row
+    
+    ws.Columns(1).Resize(, 11).Insert Shift:=xlToRight
+    
+    'переносим столбцы
+    Call col_transfer(name, lastRow)
+        
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    
+    ws.rows(lastRow + 1 & ":" & lastRow + 50).Delete
+    ws.Range(ws.Columns(13), ws.Columns(50)).Delete
+    
+    'создаем фильтр
+    FilterRows name, lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+    
+    'красим и меняем шрифты
+    Call ChangeColorAndSize(name, lastRow)
+    
+    'перенести в коррекцию
+    Dim headers As Variant
+    headers = Array(, " ", "Наименование", "ШК", "Бренд", _
+                    "Арт", "Кол", "Кан", "Хим", "1м", "Цена", _
+                    "Сум", " ", "х1,65", "х1,85", "х2.1", " ")
+    Dim i As Long
+    For i = 1 To UBound(headers)
+        With ws.Cells(1, i)
+            .value = headers(i)
+            .Font.Size = 7
+            .HorizontalAlignment = xlCenter
+        End With
+    Next i
+    
+    'чистим кавчки
+    УбратьКавычки2столбик lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+    
+    'закреп верхней строки
+    Freeeeez
+    
+    'коэффициенты
+    coefficienti name, lastRow
+    
+    'CorrectionTable name
+
+    'разделяем ШК по дублям строк
+    'splitBarcodes_duplicateRows name
+    
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    'сохраняем готовый файл
+    Save_As name, num, lastRow
+End Sub
+
+
+Sub cleaning_NEW_usbmag()
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    Dim name As String
+    Dim lastRow As Long
+    Dim num As Variant
+    
+    name = "usbmag"
+    num = GetNumberAndDate(name)
+    
+    With ws.Cells
+        .UnMerge
+        .Font.Size = 8
+        .RowHeight = 12.75
+        .EntireColumn.ColumnWidth = 1
+    End With
+    
+    rows("1:5").Delete Shift:=xlUp
+    rows(2).Delete Shift:=xlUp
+    lastRow = ws.Cells(ws.rows.Count, 20).End(xlUp).Row
+    
+    If lastRow < 2 Then lastRow = 2
+    
+    If name = "vovchik" Then
+        'УдалениеПустыхСтрок
+        ClearEmptyRows
+    End If
+    
+    ws.Columns(1).Resize(, 11).Insert Shift:=xlToRight
+    
+    'переносим столбцы
+    col_transfer name, lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    
+    ws.rows(lastRow + 1 & ":" & lastRow + 50).Delete
+    ws.Range(ws.Columns(13), ws.Columns(50)).Delete
+    
+    'красим и меняем шрифты
+    ChangeColorAndSize name, lastRow
+    
+    'перенести в коррекцию
+    Dim headers As Variant
+    headers = Array(, " ", "Наименование", "ШК", "Бренд", _
+                    "Арт", "Кол", "Кан", "Хим", "1м", "Цена", _
+                    "Сум", " ", "х1,5", "х1,75", "х2", " ")
+    
+    For i = 1 To UBound(headers)
+        With ws.Cells(1, i)
+            .value = headers(i)
+            .Font.Size = 7
+            .HorizontalAlignment = xlCenter
+        End With
+    Next i
+    
+    'чистим кавчки
+    УбратьКавычки2столбик lastRow
+    
+    CorrectionTable name
+    
+    'создаем фильтр
+    FilterRows name, lastRow
+    
+    'закреп верхней строки
+    Freeeeez
+    
+    'коэффициенты
+    coefficienti name, lastRow
+
+    'разделяем ШК по дублям строк
+    splitBarcodes_duplicateRows name
+    
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    'сохраняем готовый файл
+    Save_As name, num
+End Sub
+Sub cleaning_NEW_vovchik()
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    Dim num As Variant
+    num = GetNumberAndDate("vovchik")
+    
+
+    ws.Cells.Select
+    Selection.UnMerge
+    Selection.Font.Size = 8
+    Selection.RowHeight = 12.75
+    Cells.EntireColumn.ColumnWidth = 1
+    
+    rows(9).Delete Shift:=xlUp
+    rows("1:7").Delete Shift:=xlUp
+    
+    Dim lastRow As Long
+    lastRow = ws.Cells(ws.rows.Count, 10).End(xlUp).Row
+    
+    If lastRow < 2 Then lastRow = 2
+    
+    'удаляем пустые строки
+    For i = lastRow To 2 Step -1
+        If Application.CountA(ws.rows(i)) = 0 Then
+            ws.rows(i).Delete
+        End If
+    Next i
+    
+    ws.Columns(1).Resize(, 11).Insert Shift:=xlToRight
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 21).End(xlUp).Row
+    'переносим столбцы
+    col_transfer "vovchik", lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    
+    ws.rows(lastRow + 1 & ":" & lastRow + 50).Delete
+    ws.Range(ws.Columns(13), ws.Columns(50)).Delete
+    
+    'красим и меняем шрифты
+    ChangeColorAndSize "vovchik", lastRow
+    
+    'перенести в коррекцию
+    Dim headers As Variant
+    headers = Array(, " ", "Наименование", "ШК", "Бренд", _
+                    "Арт", "Кол", "Кан", "Хим", "1м", "Цена", _
+                    "Сум", " ", "х1,65", "х1,85", "х2,1", " ")
+    
+    For i = 1 To UBound(headers)
+        With ws.Cells(1, i)
+            .value = headers(i)
+            .Font.Size = 7
+            .HorizontalAlignment = xlCenter
+        End With
+    Next i
+    
+    'чистим кавчки
+    УбратьКавычки2столбик lastRow
+    
+    'создаем фильтр
+    FilterRows "vovchik", lastRow
+    
+    'закреп верхней строки
+    Freeeeez
+    
+    'коэффициенты
+    coefficienti "", lastRow
+    
+    'разделяем ШК по дублям строк
+    splitBarcodes_duplicateRows "vovchik"
+    
+    'сохраняем готовый файл
+    Save_As "vovchik", num
+    
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    
+End Sub
+
+
+Sub cleaning_NEW_СС()
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    Dim name As String
+    Dim lastRow As Long
+    Dim num As Variant
+    
+    name = "СС"
+    num = GetNumberAndDate(name)
+    
+    With ws.Cells
+        .UnMerge
+        .Font.Size = 8
+        .RowHeight = 12.75
+        .EntireColumn.ColumnWidth = 1
+    End With
+    
+    rows("1:10").Delete Shift:=xlUp
+    
+    lastRow = ws.Cells(ws.rows.Count, 15).End(xlUp).Row
+    
+    If lastRow < 2 Then lastRow = 2
+    
+    If name = "vovchik" Then
+        'УдалениеПустыхСтрок
+        ClearEmptyRows
+        'обновляем lastRow
+        lastRow = ws.Cells(ws.rows.Count, 21).End(xlUp).Row
+    End If
+    
+    ws.Columns(1).Resize(, 11).Insert Shift:=xlToRight
+    
+    'переносим столбцы
+    col_transfer name, lastRow
+    
+    'обновляем lastRow
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    
+    ws.rows(lastRow + 1 & ":" & lastRow + 50).Delete
+    ws.Range(ws.Columns(13), ws.Columns(50)).Delete
+    
+    'создаем фильтр
+    FilterRows name, lastRow
+    
+    'красим и меняем шрифты
+    ChangeColorAndSize name, lastRow
+    
+    'перенести в коррекцию
+    Dim headers As Variant
+    headers = Array(, " ", "Наименование", "ШК", "Бренд", _
+                    "Арт", "Кол", "Кан", "Хим", "1м", "Цена", _
+                    "Сум", " ", "х1,5", "х1,65", "х2", " ")
+    
+    For i = 1 To UBound(headers)
+        With ws.Cells(1, i)
+            .value = headers(i)
+            .Font.Size = 7
+            .HorizontalAlignment = xlCenter
+        End With
+    Next i
+    
+    'чистим кавчки
+    УбратьКавычки2столбик lastRow
+    
+    'коррекция 2 столбика (бренды)
+    CorrectionCC
+    
+    'закреп верхней строки
+    Freeeeez
+    
+    'коэффициенты
+    coefficienti name
+    
+    'разделяем ШК по дублям строк
+    splitBarcodes_duplicateRows name
+    
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    'сохраняем готовый файл
+    Save_As name, num
+End Sub
+
+Sub cleaning_USBMag()
+
+    Cells.Select
+    Selection.UnMerge
+    Selection.RowHeight = 12.75
+    
+    Dim num As Variant
+    num = GetNumberAndDate("CC")
+    
+    'удаление ненужных строк\солбцов
+    rows("1:5").Select
+    Selection.Delete Shift:=xlUp
+    Dim delcolumns As Range
+    
+    Set delcolumns = Union(Range(Columns(1), Columns(9)), _
+                    Range(Columns(11), Columns(19)), _
+                    Range(Columns(21), Columns(37)), _
+                    Columns(39), _
+                    Columns(42))
+    delcolumns.Delete Shift:=xlToLeft
+    
+    Application.DisplayAlerts = False
+    Columns(6).Select
+    Selection.TextToColumns DataType:=xlDelimited, _
+        TextQualifier:=xlDoubleQuote, ConsecutiveDelimiter:=True, Tab:=True, _
+        Comma:=True, Space:=True
+    Application.DisplayAlerts = True
+    
+    CorrectionTable "USBMag"
+    
+    FilterRows "USBMag"
+    
+    Freeeeez
+    
+    Columns(4).Select
+    Selection.Insert Shift:=xlToRight, CopyOrigin:=xlFormatFromLeftOrAbove
+    With Selection.Interior
+        .PatternColorIndex = xlAutomatic
+        .Color = 65535
+        .TintAndShade = 0
+        .PatternTintAndShade = 0
+    End With
+    
+    Columns(5).Select
+    Selection.Insert Shift:=xlToRight, CopyOrigin:=xlFormatFromLeftOrAbove
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent1
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    
+    Columns(6).Select
+    Selection.Insert Shift:=xlToRight, CopyOrigin:=xlFormatFromLeftOrAbove
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent2
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    
+    Columns(2).ColumnWidth = 70
+    Range(Columns(3), Columns(6)).ColumnWidth = 3
+    Columns(7).ColumnWidth = 7
+    Columns(8).ColumnWidth = 7
+    Columns(1).ColumnWidth = 7
+    
+    Range(Columns(9), Columns(10)).Select
+    Selection.Insert Shift:=xlToRight, CopyOrigin:=xlFormatFromLeftOrAbove
+    
+    Range(Cells(1, 1), Cells(1, 10)).value = "."
+    
+    Dim rangeaddres As String
+    rangeaddres = Split(Cells(2, 10).CurrentRegion.Address, ":")(1)
+    lastRawIndex = Split(rangeaddres, "$")(2)
+    lastColLetter = Split(rangeaddres, "$")(1)
+    lastColIndex = Columns(lastColLetter).Column
+    lastColIndex2 = (lastColIndex - 10) + lastColIndex
+    Cells(2, lastColIndex + 1).FormulaR1C1 = "=COUNTIF(C9,RC[" & -(lastColIndex - 10) & "])"
+    Cells(2, lastColIndex + 1).Copy
+    Range(Cells(2, lastColIndex + 1), Cells(lastRawIndex, lastColIndex2)).Select
+    ActiveSheet.Paste
+        
+    Cells(2, 10).FormulaR1C1 = "=IF(SUM(RC[" & lastColIndex + 1 - 10 & "]:RC[" & lastColIndex2 - 10 & "])>0,TRUE,"""")"
+    Cells(2, 10).Copy
+    Range(Cells(2, 10), Cells(lastRawIndex, 10)).Select
+    ActiveSheet.Paste
+    Columns(9).ColumnWidth = 3
+    
+    Range(Cells(2, lastColIndex2 + 1), Cells(lastRawIndex, lastColIndex2 + 1)).FormulaR1C1 = _
+        "=IF(SUM(RC4:RC6)=RC3,TRUE,FALSE)"
+    Columns(2).Select
+    Application.CutCopyMode = False
+    Selection.FormatConditions.Add Type:=xlExpression, Formula1:="=RC" & lastColIndex2 + 1 & ""
+    Selection.FormatConditions(Selection.FormatConditions.Count).SetFirstPriority
+    With Selection.FormatConditions(1).Interior
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent3
+        .TintAndShade = 0.399945066682943
+    End With
+    Selection.FormatConditions(1).StopIfTrue = False
+    
+    Union(Columns(9), Range(Columns(11), Columns(lastColIndex))).Select
+    Selection.FormatConditions.AddUniqueValues
+    Selection.FormatConditions(Selection.FormatConditions.Count).SetFirstPriority
+    Selection.FormatConditions(1).DupeUnique = xlDuplicate
+    With Selection.FormatConditions(1).Font
+        .Color = -16383844
+        .TintAndShade = 0
+    End With
+    With Selection.FormatConditions(1).Interior
+        .PatternColorIndex = xlAutomatic
+        .Color = 13551615
+        .TintAndShade = 0
+    End With
+    Selection.FormatConditions(1).StopIfTrue = False
+    With Selection
+        .ColumnWidth = 13
+        .NumberFormat = "0"
+    End With
+    
+    Cells(2, 8).FormulaR1C1 = "=RC[-1]*2"
+    Cells(2, 8).Copy
+    Range(Cells(2, 8), Cells(lastRawIndex, 8)).Select
+    ActiveSheet.Paste
+ 
+    Save_As "маг", num
+    
+    Range(Cells(lastRawIndex + 1, 1), Cells(lastRawIndex + 11, 1)).EntireRow.Delete
+    
+    Cells(1, 1).Activate
+End Sub
+
+Sub ClearEmptyRows()
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    
+    For i = lastRow To 2 Step -1
+        ' Проверяем, пуста ли строка
+        If Application.CountA(ws.rows(i)) = 0 Then
+            ' Удаляем пустую строку
+            ws.rows(i).Delete
+        End If
+    Next i
+
+End Sub
+Sub coefficienti(Optional name As String = "", Optional ByVal lastRow As Long = 0)
+
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    
+    Dim coefA As String
+    Dim coefB As String
+    Dim coefC As String
+    Dim targetRange As Range
+    
+   
+    Select Case LCase(Trim(name))
+        Case "uralhim", "opt2b", "gabiks", "lightpack"
+            coefA = "1,3"
+            coefB = "1,5"
+            coefC = "1,65"
+            
+            If lastRow < 2 Then
+                lastRow = ws.Cells(ws.rows.Count, "B").End(xlUp).Row
+            End If
+    
+        Case "12sale", "kontur", "сс", "cc", "loft"
+            coefA = "1,5"
+            coefB = "1,65"
+            coefC = "2"
+            
+            If lastRow < 2 Then
+                lastRow = ws.Cells(ws.rows.Count, "B").End(xlUp).Row
+            End If
+        
+        Case "usbmag", "sklad10"
+            coefA = "1,5"
+            coefB = "1,75"
+            coefC = "2"
+            
+            If lastRow < 2 Then
+                lastRow = ws.Cells(ws.rows.Count, "B").End(xlUp).Row
+            End If
+    
+        Case Else
+            coefA = "1,65"
+            coefB = "1,85"
+            coefC = "2,1"
+            
+            If lastRow < 2 Then
+                lastRow = ws.Cells(ws.rows.Count, "A").End(xlUp).Row
+            End If
+            
+    End Select
+    
+    ' Вставить столбец перед 12-м
+    ws.Columns(12).Insert Shift:=xlToRight
+    Set targetRange = ws.Range(ws.Cells(2, 12), ws.Cells(lastRow, 12))
+    targetRange.FormatConditions.Delete
+    ws.Columns(12).ColumnWidth = 6
+
+    ' Условие 1
+    With targetRange.FormatConditions.Add(Type:=xlExpression, Formula1:= _
+        "=ЕСЛИ(ЕПУСТО(RC12);ЛОЖЬ;ЕСЛИ(ЕЧИСЛО(RC17);RC12>=RC17;ЕСЛИОШИБКА(ЕСЛИ(RC12>=ЗНАЧЕН(ЛЕВСИМВ(RC17;ПОИСК("" "";RC17)-1));ИСТИНА;ЛОЖЬ);ЛОЖЬ)))")
+        
+        With .Interior
+            .Pattern = xlSolid
+            .PatternColorIndex = xlAutomatic
+            .Color = 15773696
+            .TintAndShade = 0
+            .PatternTintAndShade = 0
+        End With
+    End With
+    ' Условие 2
+    With targetRange.FormatConditions.Add(Type:=xlExpression, Formula1:= _
+        "=ЕСЛИ(ЕПУСТО(RC12);ЛОЖЬ;ЕСЛИ(ЕЧИСЛО(RC17);RC12<RC17;ЕСЛИОШИБКА(ЕСЛИ(RC12<ЗНАЧЕН(ЛЕВСИМВ(RC17;ПОИСК("" "";RC17)-1));ИСТИНА;ЛОЖЬ);ЛОЖЬ)))")
+        
+        With .Interior
+            .Pattern = xlSolid
+            .PatternColorIndex = xlAutomatic
+            .ThemeColor = xlThemeColorAccent2
+            .TintAndShade = 0.399975585192419
+            .PatternTintAndShade = 0
+        End With
+    End With
+    
+    
+    ws.Range(ws.Cells(2, 14), ws.Cells(lastRow, 14)).FormulaR1C1Local = "=RC10*" & coefA
+    ws.Range(ws.Cells(2, 15), ws.Cells(lastRow, 15)).FormulaR1C1Local = "=RC10*" & coefB
+    ws.Range(ws.Cells(2, 16), ws.Cells(lastRow, 16)).FormulaR1C1Local = "=RC10*" & coefC
+    
+    With ws.Range(ws.Cells(2, 14), ws.Cells(lastRow, 17))
+        .ColumnWidth = 8
+        .HorizontalAlignment = xlLeft
+        .VerticalAlignment = xlBottom
+        .WrapText = False
+        .AddIndent = False
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .NumberFormat = "0.0"
+
+    End With
+    
+    With ws.Range(ws.Cells(2, 17), ws.Cells(lastRow, 17))
+        .NumberFormat = "0.0"
+        .Interior.Color = 5296274
+        .Font.Bold = True
+    End With
+    
+End Sub
+
+Sub coefficienti_old(Optional name As String = "")
+
+    Dim range_down As Range
+    Dim A As Double, B As Double, c As Double
+
+    ' === Определяем коэффициенты в зависимости от аргумента name ===
+    Select Case name
+        Case "UralHim", "opt2b"
+            A = 1.3
+            B = 1.5
+            c = 1.65
+        Case Else
+            A = 1.65
+            B = 1.85
+            c = 2.1
+    End Select
+
+    ' === Определяем диапазон строк в столбце A ===
+    Set range_down = Range("A2", Range("A" & rows.Count).End(xlUp))
+    Debug.Print range_down.Address(0, 0)
+
+    ' === Формулы с коэффициентами ===
+    range_down.Offset(, 12).FormulaR1C1 = "=RC4 * " & A
+    range_down.Offset(, 13).FormulaR1C1 = "=RC4 * " & B
+    range_down.Offset(, 14).FormulaR1C1 = "=RC4 * " & 1.65
+    
+    ' === Форматирование колонок ===
+    With Columns("M:P")
+        .ColumnWidth = 8
+        .HorizontalAlignment = xlLeft
+        .VerticalAlignment = xlBottom
+        .WrapText = False
+        .Orientation = 0
+        .AddIndent = False
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+    End With
+
+    ' === Оформление последней колонки ===
+    With range_down.Offset(, 15)
+        .NumberFormat = "@"
+        With .Interior
+            .Pattern = xlSolid
+            .PatternColorIndex = xlAutomatic
+            .Color = 5296274
+        End With
+        .Font.Bold = True
+    End With
+
+End Sub
+
+Sub col_transfer(ByVal name As String, Optional ByVal lastRow As Long = 0)
+
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+
+    Dim map As Variant
+    Dim targetCol As Long
+    Dim lastcol As Long
+    Dim arr16 As Variant, arr19 As Variant, arr17() As Variant
+    Dim arr15 As Variant, arr20 As Variant
+    Dim k As Long, n As Long
+
+    
+    
+    '   (  , " ", "Наименование", "ШК", "Бренд",
+    '        "Арт", "Кол", "Кан", "Хим", "1м",
+    '        "Цена", "Сум", " ", "х1,65", "х1,85", "х2,1")
+
+    Select Case LCase(Trim(name))
+        Case "а5", "a5"
+            map = Array(0, 16, 0, 27, 31, 33, 37, 0, 0, 0, 41, 45)
+            i = 0
+        Case "а5_mark", "a5_mark"
+            map = Array(0, 16, 0, 27, 31, 33, 37, 0, 0, 0, 41, 45)
+            i = 0
+        Case "cc", "сс"
+            map = Array(0, 0, 26, 15, 0, 0, 45, 0, 0, 0, 49, 50)
+            i = 0
+        Case "usbmag"
+            map = Array(0, 0, 31, 54, 0, 21, 49, 0, 0, 0, 51, 52)
+            i = 0
+        Case "1sklad10"
+            ws.Range(ws.Cells(2, 77), ws.Cells(lastRow, 77)).FormulaR1C1 = "=RC81/RC47"
+            map = Array(0, 0, 23, 19, 0, 15, 47, 0, 0, 0, 77, 81)
+            i = 0
+        Case "pra3dnik"
+            map = Array(0, 0, 14, 0, 0, 13, 16, 0, 0, 0, 17, 19)
+            
+            n = lastRow - 1
+            
+            If n > 0 Then
+                arr16 = Range(Cells(2, 16), Cells(lastRow, 16)).Value2
+                arr19 = Range(Cells(2, 19), Cells(lastRow, 19)).Value2
+                ReDim arr17(1 To n, 1 To 1)
+            
+                For k = 1 To n
+                    If IsNumeric(arr16(k, 1)) And IsNumeric(arr19(k, 1)) _
+                       And Len(arr16(k, 1)) > 0 And arr16(k, 1) <> 0 Then
+                        arr17(k, 1) = arr19(k, 1) / arr16(k, 1)
+                    Else
+                        arr17(k, 1) = Empty
+                    End If
+                Next k
+            
+                ws.Range(Cells(2, 17), Cells(lastRow, 17)).Value2 = arr17
+            End If
+            
+            i = 0
+        Case "sklad10"
+            map = Array(0, 0, 14, 0, 0, 13, 15, 0, 0, 0, 17, 20)
+            
+            n = lastRow - 1
+            
+            If n > 0 Then
+                arr15 = Range(Cells(2, 15), Cells(lastRow, 15)).Value2
+                arr20 = Range(Cells(2, 20), Cells(lastRow, 20)).Value2
+                ReDim arr17(1 To n, 1 To 1)
+            
+                For k = 1 To n
+                    If IsNumeric(arr15(k, 1)) And IsNumeric(arr20(k, 1)) _
+                       And Len(arr15(k, 1)) > 0 And arr15(k, 1) <> 0 Then
+                        arr17(k, 1) = arr20(k, 1) / arr15(k, 1)
+                    Else
+                        arr17(k, 1) = Empty
+                    End If
+                Next k
+            
+                ws.Range(Cells(2, 17), Cells(lastRow, 17)).Value2 = arr17
+            End If
+            
+            i = 0
+        Case "12sale"
+            map = Array(0, 0, 13, 12, 0, 0, 14, 0, 0, 0, 17, 15)
+            i = 0
+        Case "kontur"
+            map = Array(0, 0, 21, 40, 0, 0, 51, 0, 0, 0, 61, 90)
+            i = 0
+        Case "loft"
+            map = Array(0, 0, 15, 47, 0, 0, 55, 0, 0, 0, 66, 76)
+            i = 0
+        Case "vovchik"
+            map = Array(0, 0, 21, 54, 0, 0, 39, 0, 0, 0, 45, 51)
+            i = 0
+        Case "uralhim"
+            map = Array(0, 25, 21, 13, 0, 0, 47, 0, 0, 0, 49, 59)
+            i = 1
+        Case "opt2bupd"
+            map = Array(0, 29, 0, 24, 0, 0, 59, 0, 0, 0, 68, 73)
+            i = 0
+        Case "opt2b"
+            map = Array(0, 0, 16, 22, 0, 0, 20, 0, 0, 0, 19, 21)
+            i = 0
+        Case "gabiks"
+            map = Array(0, 14, 0, 21, 0, 0, 15, 0, 0, 0, 19, 20)
+            i = 0
+        Case "lightpack"
+            map = Array(0, 0, 21, 0, 0, 0, 38, 0, 0, 0, 77, 70)
+            i = 0
+          
+        Case Else
+            MsgBox "Неизвестное имя: " & name
+            Exit Sub
+    End Select
+    
+    
+    
+    
+    For targetCol = 1 To UBound(map)
+        If map(targetCol) <> 0 Then
+            If lastRow >= 2 Then
+                ws.Range(ws.Cells(1 + i, targetCol), ws.Cells(lastRow + i, targetCol)).value = _
+                ws.Range(ws.Cells(1, map(targetCol)), ws.Cells(lastRow, map(targetCol))).value
+            Else
+                ws.Columns(targetCol).value = ws.Columns(map(targetCol)).value
+            End If
+        End If
+    Next targetCol
+    
+    'FIX ConvertTextToNumbers
+    'Dim colIndex As Long
+    'Dim colToFix As Range
+    '
+    'For colIndex = 10 To 11
+    '    Set colToFix = ws.Range(ws.Cells(2, colIndex), ws.Cells(lastRow, colIndex))
+    '
+    '    colToFix.NumberFormat = "General"
+    '    colToFix.TextToColumns Destination:=colToFix.Cells(1, 1), DataType:=xlDelimited
+    '    colToFix.NumberFormat = "0.0"
+    'Next colIndex
+    
+    lastcol = ws.UsedRange.Columns(ws.UsedRange.Columns.Count).Column
+    Range(ws.Columns(12), ws.Columns(lastcol)).Delete
+   
+End Sub
+
+
+
+'====================================================================
+' ДАТА
+'
+' 28.09.2026
+'
+' превращается в:
+'
+' 26-09-28
+'
+'====================================================================
+
+Private Function ConvertDateToYYMMDD( _
+            ByVal dateText As String) As String
+
+    Dim parts() As String
+
+    Dim d As Long
+    Dim m As Long
+    Dim y As Long
+
+    dateText = Trim$(dateText)
+
+
+    If Len(dateText) = 0 Then
+
+        ConvertDateToYYMMDD = ""
+        Exit Function
+
+    End If
+
+
+    '------------------------------------------------------------
+    ' XML использует DD.MM.YYYY
+    '------------------------------------------------------------
+
+    parts = Split(dateText, ".")
+
+
+    If UBound(parts) = 2 Then
+
+        On Error GoTo BadDate
+
+        d = CLng(parts(0))
+        m = CLng(parts(1))
+        y = CLng(parts(2))
+
+        ConvertDateToYYMMDD = _
+            Right$(CStr(y), 2) & "-" & _
+            Format$(m, "00") & "-" & _
+            Format$(d, "00")
+
+        Exit Function
+
+    End If
+
+
+BadDate:
+
+    ConvertDateToYYMMDD = dateText
+
+End Function
+
+Sub CorrectionCC()
+    Dim replDict1, replaceRange
+    Dim i As Integer, key1 As Variant, key2 As Variant
+    Set replDict1 = CreateObject("Scripting.Dictionary")
+    Set replRange = CreateObject("Scripting.Dictionary")
+        
+    replDict1.Add "7бц* ", ""
+    replDict1.Add " РК ", " РыжийКот "
+    replDict1.Add " Рыжий кот ", " РыжийКот "
+    replDict1.Add " Мульти Арт", " МультиАрт"
+    replDict1.Add "БиДжи* ", "BG"
+    replDict1.Add "Офис-спейс* ", "OfficeSpace"
+    replDict1.Add "Офис спейс* ", "OfficeSpace"
+    replDict1.Add "Офисспейс* ", "OfficeSpace"
+    replDict1.Add "Карандаш автомат", "Карандаш авт"
+    replDict1.Add "Клей-супер", "Супер-клей"
+    replDict1.Add "Краски акварель", "Краски акв. "
+    replDict1.Add "Пакет подарочный бумага", "Пакет подарочный"
+    replDict1.Add "пишет-стирает", "пиши-стирай"
+    replDict1.Add " шар. ", " шарик. "
+    replDict1.Add "Калькулятор настольный ", "Калькулятор наст. "
+    replDict1.Add "-разряд* ", "разр. "
+    replDict1.Add "Карандаши цветные", "Карандаши"
+    replDict1.Add "без ластика ", ""
+    replDict1.Add "с ластиком ", "с/л "
+    replDict1.Add "Альбом для рисования", "Альбом"
+    replDict1.Add "Ручка пиши-стирай шариковая", "Ручка шарик. пиши-стирай"
+    replDict1.Add "Ручка шарик. пиши-стирай автомат", "Ручка шарик.авт. пиши-стирай"
+    replDict1.Add "-отдел* ", "отд"
+    replDict1.Add "Тетрадь тема ", "Тетрадь темат. "
+    replDict1.Add "Циркуль", "Черт.прибор циркуль"
+    replDict1.Add "Игрушка мягкая с брелком", "Брелок мягкая игрушка"
+    replDict1.Add "Пропись А5", "Прописи А5"
+    replDict1.Add "Пропись А4", "Прописи А4"
+    replDict1.Add "Мозаика алмазная", "Алмазная мозаика"
+    replDict1.Add "Книга ", "Книжка "
+    replDict1.Add "Ручка-игрушка", "Ручка гель сувенирная"
+    replDict1.Add "Скобы для степлера", "Скобы"
+    replDict1.Add "(набор ", "("
+    replDict1.Add "Картон цветной", "Картон цв."
+    replDict1.Add "Пакет полиэтилен вырубная ручка", "Пакет выруб.ручка"
+    replDict1.Add "Пакет полиэтилен петлевая ручка", "Пакет петл.ручка"
+    replDict1.Add "Тико-Пластик", "Тико"
+    replDict1.Add "ТикоПластик", "Тико"
+    replDict1.Add "ТИКО", "Тико"
+    replDict1.Add "белизна *%", ""
+    replDict1.Add "(*вид*)", ""
+    replDict1.Add "мел.картон, ", ""
+    replDict1.Add "мел.картон ", ""
+    replDict1.Add "глянц.лам.", ""
+    replDict1.Add "лам.soft touch ", ""
+    replDict1.Add "лам.soft-touch ", ""
+    replDict1.Add "тиснение фольгой ", ""
+    replDict1.Add "BG", "BG"
+    replDict1.Add "многоуровневый конгрев, лак", ""
+    replDict1.Add "печать по сереб.пленке", ""
+    replDict1.Add "Тетрадь на кольцах", "Тетрадь блок/кольцах"
+    replDict1.Add "Альбом спираль", "Альбом/гребень"
+    replDict1.Add "Фартук для труда с нарукавниками", "Фартук и нарукавники д/труда"
+    replDict1.Add "Стикер-закладка", "Закладки самокл."
+    replDict1.Add "Дневник 1-11класс/* ", "Дневник шк. "
+    replDict1.Add "Дневник 5-11класс/* ", "Дневник ст/кл "
+    replDict1.Add "Дневник 1-4класс/* ", "Дневник мл/кл "
+    replDict1.Add "Бумага акварельная", "Ватман д/акварели"
+    replDict1.Add "Дневник муз.школы/* ", "Дневник музык. "
+    replDict1.Add "Тетрадь А4 спираль", "Тетрадь А4 гребень"
+    replDict1.Add "Пазлы макси", "Пазлы MAXI"
+    replDict1.Add "Ценник-лента", "Этикетка самокл"
+    replDict1.Add "Скотч двусторонний", "Скотч двухсторонний"
+    replDict1.Add "Набор маркеров текстовых ", "Маркер текст. набор "
+
+    replRange.Add Range("B:B"), replDict1
+
+    For Each key2 In replRange.Keys()
+        For Each key1 In replRange(key2).Keys()
+            key2.Replace What:=key1, Replacement:=replRange(key2)(key1), LookAt _
+                :=xlPart, SearchOrder:=xlByRows, MatchCase:=False, SearchFormat _
+                :=False, ReplaceFormat:=False, FormulaVersion:=xlReplaceFormula2
+        Next key1
+    Next key2
+    
+    Dim c As Range
+    Dim firstAddress As String
+    Dim brands As Variant
+    brands = Array("МультиАрт", "Арт-спейс", "Multi Art", "Стамм", "Stamm", _
+        "Апплика", "TOPpuzzle", "Офис-Лидер", "Абрико", "Полесье", "РыжийКот", _
+        "BrunoVisconti", "Brauberg", "Klerk", "Lamark", "Puzzle Time", "Staff", _
+        "Workmate", "Алфея", "БукваЛенд", "Милая леди", "МультиАрт", "Престиж", _
+        "Проф", "Piano", "РыжийКот", "Русский стиль", "Стром", "Сфера", "Умка", _
+        "BG", "Эксмо", "Skainer", "Каляка-Маляка", "Mazari", "ErichKrause", _
+        "Cosmofen", "Meshu", "OfficeSpace", "ЗХК", "MunHwa", "Berlingo", "Гамма", _
+        "Умные игры", "Фламинго", "Школа талантов", "Квадра", "Bic", "Тико", _
+        "ПандаРог", "Феникс+", "Альянс", "Красин", "ОФИСМАГ", "Академия", _
+        "Русский стиль", "МультиАрт", "Арт Узор", "Zlatka", "Prof-Press", _
+        "deVENTE", "Prof-Press")
+        
+    For Each brand In brands
+        With Range("B:B")
+            Set c = .Find(brand & " ", LookIn:=xlValues)
+            If Not c Is Nothing Then
+                firstAddress = c.Address
+                Do
+                    c.Replace What:=brand, Replacement:="", LookAt _
+                        :=xlPart, SearchOrder:=xlByRows, MatchCase:=False, SearchFormat _
+                        :=False, ReplaceFormat:=False, FormulaVersion:=xlReplaceFormula2
+                    c.value = c.value & " /" & brand & "/"
+                    Set c = .FindNext(c)
+                Loop While Not c Is Nothing And c.Address <> firstAddress
+            End If
+        End With
+    Next
+    
+    With Range("B:B")
+        Set c = .Find("стр.", LookIn:=xlValues)
+        If Not c Is Nothing Then
+            firstAddress = c.Address
+            Do
+                c.Activate
+                v = InStr(c.value, "стр.")
+                B = InStrRev(c.value, " ", v) - 1
+                c.value = Left(c.value, B) & Mid(c.value, v + 4)
+                Set c = .FindNext(c)
+            Loop While Not c Is Nothing
+        End If
+    End With
+    
+    
+    
+    Range("B:B").SpecialCells(xlCellTypeConstants, 2).Select
+    Selection.value = Application.Trim(Selection)
+    Cells(1, 1).Select
+End Sub
+
+Sub CorrectionTable(name As String)
+    Dim replDict1, replDict2, replaceRange
+    Dim i As Integer, key1 As Variant, key2 As Variant
+    Set replDict1 = CreateObject("Scripting.Dictionary")
+    Set replDict2 = CreateObject("Scripting.Dictionary")
+    Set replRange = CreateObject("Scripting.Dictionary")
+    
+    If name = "а5" Or name = "a5" Or name = "а5_mark" Or name = "a5_mark" Then
+ 
+        replDict1.Add "7бц* ", ""
+        replDict1.Add "мix ", ""
+        replDict1.Add " Klerk ", " "
+        replDict1.Add " предметов", "пр"
+        replDict1.Add "предметов", "пр"
+        replDict1.Add " листов", "л"
+        replDict1.Add " цветов", "цв."
+        replDict1.Add " цвета", "цв."
+        replDict1.Add "цветов", "цв."
+        replDict1.Add "-ти цвет* ", "цв. "
+        replDict1.Add "-ми цвет* ", "цв. "
+        replDict1.Add "-ть цвет* ", "цв. "
+        replDict1.Add "-мь цвет* ", "цв. "
+        replDict1.Add "-х цвет* ", "цв. "
+        replDict1.Add "широкая боковина", "шир.бок."
+        replDict1.Add " АКЦИЯ", ""
+        replDict1.Add """", ""
+        replDict1.Add "Книжка музыкальная", "Книжка музыкал"
+        replDict1.Add "Скретчинг ", "Гравюра Скретчинг"
+        replDict1.Add "твин.лак", "твин. лак"
+        replDict1.Add ", твин. лак", ""
+        replDict1.Add " твин. лак", ""
+        replDict1.Add "Цв бумага. бархатная", "Цв бумага бархатная"
+        replDict1.Add "трехгран", "трехгр"
+        replDict1.Add "Водяная игра", "Игра водная"
+        replDict1.Add "Школьная библиотека", "Шк. библ-ка"
+        replDict1.Add "Подарочная бумага", "Бумага упаковочная"
+        replDict1.Add "Бумага подарочная", "Бумага упаковочная"
+        replDict1.Add "Упаковочная бумага", "Бумага упаковочная"
+        replDict1.Add "Пропись каллиграфическая", "Прописи каллиграфические"
+        replDict1.Add "Пропись классическая", "Прописи классические"
+        replDict1.Add "Пропись прозрачная", "Прописи прозрачные"
+        replDict1.Add "Пропись для малышей", "Прописи для малышей"
+        replDict1.Add "Пропись первоклассника", "Прописи первоклассника"
+        replDict1.Add "Пропись А5", "Прописи А5"
+        replDict1.Add "Пропись А4", "Прописи А4"
+        replDict1.Add "Пропись для левшей", "Прописи для левшей"
+        replDict1.Add " ^", ""
+        replDict1.Add "^", ""
+        replDict1.Add ".Акварель", "Акварель"
+        replDict1.Add "Водный пистолет", "Пистолет водный"
+        replDict1.Add "Бейдж ", "Бейдж (бирка нагрудная) "
+        replDict1.Add "Набор шариковых ручек.", "Набор шарик.ручек "
+        replDict1.Add "Набор шариковых ручек ", "Набор шарик.ручек "
+        replDict1.Add "Обложка/", "Обложка д/"
+        replDict1.Add " мл ", "мл "
+        replDict1.Add "№ ", "№"
+        replDict1.Add "Детский песочный набор", "Набор песочный"
+        replDict1.Add "Песочный набор", "Набор песочный"
+        replDict1.Add "макси ", "MAXI "
+        replDict1.Add "-макси ", " MAXI "
+        replDict1.Add "-MAXI ", " MAXI "
+        replDict1.Add "цветной /асфальта", "цв. д/асф"
+        replDict1.Add "Гибкая/у.", ""
+        replDict1.Add "Инт/у.", ""
+        replDict1.Add " карточек", "карт"
+        replDict1.Add "карточек", "карт"
+        replDict1.Add " мемо-", " МЕМО "
+        replDict1.Add " мемо ", " МЕМО "
+        replDict1.Add "Маркер черный перманентный", "Маркер перм. черный"
+        replDict1.Add "Маркер белый перманентный", "Маркер перм. белый"
+        replDict1.Add "Карт/*.", ""
+        replDict1.Add "Пласт/*.", ""
+        replDict1.Add "Гибкая/*.", ""
+        replDict1.Add "Обложка /учебника", "Обложка д/учебника"
+        replDict1.Add "Дневник музык.", "Дневник музык. "
+        replDict1.Add "Картон цв. двухсторон.", "Картон цв. двухст."
+        replDict1.Add "Краски акриловые", "Краски акрил"
+        replDict1.Add " НВ ", " (HB) "
+        replDict1.Add " НB ", " (HB) "
+        replDict1.Add " HВ ", " (HB) "
+        replDict1.Add "Стикер-закладка", "Закладки самокл."
+        replDict1.Add "Игра сборная дерев_", "Конструктор дерев. "
+        replDict1.Add "Ф/рамка", "Фоторамка"
+        replDict1.Add "Скотч двусторонний", "Скотч двухсторонний"
+       
+        
+        
+        For i = 0 To 9
+            replDict1.Add i & "цв ", i & "цв. "
+        Next i
+        
+        replDict2.Add "Miraculous", "MC-Basir"
+                
+        replRange.Add Range("A:A"), replDict1
+        replRange.Add Range("D:D"), replDict2
+    
+    ElseIf name = "Pra3dnik" Then
+    
+        replDict1.Add """", ""
+        replDict1.Add "\", "/"
+        replDict1.Add ", ", " "
+        replDict1.Add "3 в 1", "3в1"
+
+        replDict2.Add ".", ","
+                
+        replRange.Add Range("B:B"), replDict1
+        replRange.Add Range("C:G"), replDict2
+        
+    ElseIf name = "usbmag" Then
+                
+        For i = 1 To 9
+            replDict1.Add " (" & i & "/*)", ""
+        Next i
+        
+        replDict1.Add ", ", " "
+        replDict1.Add " м ", "м "
+        replDict1.Add " м.", "м."
+        replDict1.Add " м,", "м,"
+        replDict1.Add " .м.", "м."
+        replDict1.Add ".м.", "м."
+        replDict1.Add ".м,", "м,"
+        replDict1.Add ",0м", "м"
+        replDict1.Add ",0m", "м"
+        replDict1.Add ",0a", "A"
+        replDict1.Add ",0а", "A"
+        replDict1.Add ".0м", "м"
+        replDict1.Add ".0m", "м"
+        replDict1.Add ".0a", "A"
+        replDict1.Add ".0а", "A"
+        replDict1.Add "2400mA", "2.4A"
+        replDict1.Add "2100mA", "2.1A"
+        replDict1.Add "3400mA", "3.4A"
+        replDict1.Add "3000mA", "3A"
+        replDict1.Add "Jack 3,5mm(m)", "Jack3.5 (m)"
+        replDict1.Add "Jack 3.5mm(m)", "Jack3.5 (m)"
+        replDict1.Add "Jack 3,5mm(f)", "Jack3.5 (f)"
+        replDict1.Add "Jack 3.5mm(f)", "Jack3.5 (f)"
+        replDict1.Add "Jack 3,5 (m) - Jack 3,5 (m)", "Jack3.5 (m)-(m)"
+        replDict1.Add "Jack 3.5 (m) - Jack 3.5 (m)", "Jack3.5 (m)-(m)"
+        replDict1.Add "Jack 3,5 (m) - Jack 3,5 (f)", "Jack3.5 (m)-(f)"
+        replDict1.Add "Jack 3.5 (m) - Jack 3.5 (f)", "Jack3.5 (m)-(f)"
+        replDict1.Add "Defender", "Defender"
+        replDict1.Add "Ritmix", "Ritmix"
+        replDict1.Add "Smart Buy", "SmartBuy"
+        replDict1.Add "SmartBuy", "SmartBuy"
+        replDict1.Add "Kodak", "Kodak"
+        replDict1.Add "Minamoto", "Minamoto"
+        replDict1.Add "Varta", "Varta"
+        replDict1.Add "Opticell", "Opticell"
+        replDict1.Add "Duracell", "Duracell"
+        replDict1.Add "Camelion", "Camelion"
+        replDict1.Add "Наушники внутриканальные HOCO", "Гарнитура HOCO"
+        replDict1.Add "Наушники внутриканальные Borofone", "Гарнитура Borofone"
+        replDict1.Add "Кабель USB -", "Кабель"
+        replDict1.Add "Кабель Type-C - Type-C", "Кабель TC-TC"
+        replDict1.Add "8 pin", "8pin"
+        replDict1.Add "Кабель Type-C - 8pin", "Кабель TC-8pin"
+        replDict1.Add "микро USB", "microB"
+        replDict1.Add "micro USB", "microB"
+        replDict1.Add "микроUSB", "microB"
+        replDict1.Add "microUSB", "microB"
+        replDict1.Add "TypeC", "Type-C"
+        replDict1.Add "Type C", "Type-C"
+        replDict1.Add "USB-концентратор", "USB-HUB"
+        replDict1.Add "USB - Xaб", "USB-HUB"
+        replDict1.Add "Блок питания сетевой", "ЗУ сет."
+        replDict1.Add "Адаптер сетевой", "ЗУ сет."
+        replDict1.Add "Блок питания автомобильный", "ЗУ авт."
+        replDict1.Add "Аккумулятор внешний", "ЗУ внеш."
+        replDict1.Add "Внутриканал* г", "Г"
+        replDict1.Add "Внутриканал* н", "Н"
+        replDict1.Add " цвет: ", " "
+        replDict1.Add " цвет:", " "
+        replDict1.Add "Кардридер", "Картридер"
+        replDict1.Add "Наушники вставки", "Наушники"
+        replDict1.Add "Переходник", "Адаптер"
+        replDict1.Add "Патчкорд", "Патч-корд"
+        replDict1.Add "Автомобильный держатель", "Держатель"
+        replDict1.Add "быстрая зарядка 3", "QC3"
+        replDict1.Add "Флеш-накопитель ", ""
+        replDict1.Add "Карта памяти ", ""
+        replDict1.Add "микрофон кнопка ответа ", ""
+        replDict1.Add " + SD адаптер", " + адаптер"
+        replDict1.Add " без адаптера", ""
+        replDict1.Add "Держатель автомобильный", "Держатель авт."
+        replDict1.Add "Держатель настольный", "Держатель наст."
+        replDict1.Add "Беспроводная мышь", "Мышь б/пр"
+        replDict1.Add "Мышь беспроводная", "Мышь б/пр"
+        replDict1.Add "Беспроводная оптическая мышь", "Мышь б/пр"
+        replDict1.Add "Мышь беспроводная оптическая", "Мышь б/пр"
+        replDict1.Add "Клавиатура+Мышь", "Набор"
+        replDict1.Add "Клавиатура + Мышь", "Набор"
+        replDict1.Add "Колонка портативная", "Колонка б/пр"
+        replDict1.Add "Портативная колонка", "Колонка б/пр"
+        replDict1.Add "Портативная акустика", "Колонка б/пр"
+        replDict1.Add "Комплект беспроводной", "Комплект б/пр"
+        replDict1.Add "Наушники полноразмерные Borofone", "Гарнитура полн Borofone"
+        replDict1.Add "Наушники полноразмерные HOCO", "Гарнитура полн HOCO"
+        replDict1.Add "оптическая ", ""
+        replDict1.Add "Проводная клавиатура ", "Клавиатура "
+        replDict1.Add "Проводная игровая клавиатура ", "Клавиатура игровая"
+        replDict1.Add "Проводная мышь ", "Мышь "
+        replDict1.Add "комплект ", "Набор "
+        replDict1.Add "Проводной Набор ", "Набор "
+        replDict1.Add "Вт ", "W "
+        replDict1.Add "кабель Type-C - Type-C", "кабель TC-TC"
+        replDict1.Add "нейлон", "ткань"
+        
+        For i = 1 To 4
+            replDict1.Add i & " USB", i & "USB"
+            replDict1.Add i & " Type-C", i & "Type-C"
+        Next i
+        
+        replRange.Add Range("B:B"), replDict1
+        
+    End If
+    
+    Dim findcell
+    
+    For Each key2 In replRange.Keys()
+        For Each key1 In replRange(key2).Keys()
+            key2.Replace What:=key1, Replacement:=replRange(key2)(key1), LookAt _
+                :=xlPart, SearchOrder:=xlByRows, MatchCase:=False, SearchFormat _
+                :=False, ReplaceFormat:=False, FormulaVersion:=xlReplaceFormula2
+        Next key1
+    Next key2
+        
+    For Each cell In Range("A1:A" & Cells(rows.Count, 1).End(xlUp).Row)
+    If InStr(cell.value, "MAXI ") > 0 And InStr(cell.value, "Пазлы ") > 0 Then
+        cell.value = Replace(cell.value, "MAXI ", "")
+        cell.value = Replace(cell.value, "Пазлы ", "Пазлы MAXI ")
+    End If
+    Next cell
+
+'    If name = "A5" Then
+'        Dim c As Range
+'        Dim firstAddress As String
+'
+'        With Range("A:A")
+'            Set c = .Find("MAXI ", LookIn:=xlValues)
+'            If Not c Is Nothing Then
+'                firstAddress = c.Address
+'                Do
+'                    Set currentCell = c
+'                    currentCell.Replace What:="MAXI ", Replacement:="", LookAt _
+'                        :=xlPart, SearchOrder:=xlByRows, MatchCase:=False, SearchFormat _
+'                        :=False, ReplaceFormat:=False, FormulaVersion:=xlReplaceFormula2
+'                    currentCell.Replace What:="Пазлы ", Replacement:="Пазлы MAXI ", LookAt _
+'                        :=xlPart, SearchOrder:=xlByRows, MatchCase:=False, SearchFormat _
+'                        :=False, ReplaceFormat:=False, FormulaVersion:=xlReplaceFormula2
+'                    Set c = .FindNext(c)
+'                Loop While Not c Is Nothing And c.Address <> firstAddress
+'            End If
+'        End With
+'
+'    End If
+    
+    If name = "usbmag" Then
+    
+        brands = Array("беззв", "бесшум")
+        For Each brand In brands
+            With Range("B:B")
+                Set c = .Find(brand & " ", LookIn:=xlValues)
+                If Not c Is Nothing Then
+                    firstAddress = c.Address
+                    Do
+                        spacePos = InStr(1, c, " ", 1)
+                        c.value = c.value & " бесшум Silence "
+                        Set c = .FindNext(c)
+                    Loop While Not c Is Nothing And c.Address <> firstAddress
+                End If
+            End With
+        Next
+
+        wireless = Array("беспр", "bluetooth", "blth")
+        For Each itm In wireless
+            With Range("B:B")
+                Set c = .Find(itm, LookIn:=xlValues)
+                If Not c Is Nothing Then
+                    firstAddress = c.Address
+                    Do
+                        spacePos = InStr(1, c, " ", 1)
+                        c.value = Left(c, spacePos) & "б/пр " & Right(c, Len(c) - spacePos)
+                        Set c = .FindNext(c)
+                    Loop While Not c Is Nothing And c.Address <> firstAddress
+                End If
+            End With
+        Next
+        
+    End If
+    'Cells.Select
+    'Selection.Value = Application.WorksheetFunction.Trim(Selection.Value)
+End Sub
+Sub CreateEventProcedure_WS_SelectionChange(Optional ByVal lastRow As Long = 0)
+    Dim objVBProj As Object, objVBComp As Object, objCodeMod As Object
+    Dim lLineNum As Long
+    Dim ws As Worksheet
+    
+    Set ws = ActiveSheet
+
+    Set objVBProj = ActiveWorkbook.VBProject
+    Set objVBComp = objVBProj.VBComponents("Лист1")
+    Set objCodeMod = objVBComp.CodeModule
+    
+    With objCodeMod
+        lLineNum = .CreateEventProc("SelectionChange", "Worksheet")
+        lLineNum = lLineNum + 1
+        .InsertLines lLineNum, "    Target.Calculate"
+    End With
+    
+    objVBProj.VBE.MainWindow.Visible = False
+    
+    If lastRow < 2 Then
+        lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+            If lastRow < 2 Then
+                MsgBox "В столбце 2 нет данных", vbInformation
+                Exit Sub
+            End If
+    End If
+    
+    Dim rngMain As Range
+
+    Set rngMain = Union( _
+        ws.Range(ws.Cells(2, 1), ws.Cells(lastRow, 2)), _
+        ws.Range(ws.Cells(2, 4), ws.Cells(lastRow, 5)), _
+        ws.Range(ws.Cells(2, 10), ws.Cells(lastRow, 17)) _
+    )
+    
+    Dim fc2 As FormatCondition
+    
+    Set fc2 = rngMain.FormatConditions.Add( _
+        Type:=xlExpression, _
+        Formula1:="=СТРОКА()=ЯЧЕЙКА(""строка"")")
+        
+    With fc2.Interior
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0.599963377788629
+    fc2.SetLastPriority
+    End With
+    
+End Sub
+Sub DeleteRowsWithinLimit(ByVal lastRow As Long)
+    Dim ws As Worksheet
+    Dim i As Long
+    Dim val36 As String
+    Dim val77 As Variant
+    
+    Set ws = ActiveSheet
+    
+    ' Отключаем перерисовку экрана для скорости
+    Application.ScreenUpdating = False
+    
+    ' Цикл ОБЯЗАТЕЛЬНО обратный (Step -1), так как мы удаляем строки
+    ' Если есть заголовок, замените "To 1" на "To 2"
+    For i = lastRow To 1 Step -1
+        
+        ' Получаем значения (добавляем пустую строку "" к значению,
+        ' чтобы избежать ошибок, если в ячейке null/empty)
+        val36 = CStr(ws.Cells(i, 36).value)
+        val77 = ws.Cells(i, 77).value
+        
+        ' Проверка условий:
+        ' 1. Столбец 25 равен "2а" (убедитесь, что 'а' русская или английская, как в данных)
+        ' 2. Столбец 77 пустой (проверка длины 0 ловит и пустоту, и пустой текст)
+        
+        If val36 = "2а" Or Len(val77 & "") = 0 Then
+            'Debug.Print ws.Cells(i, 21).Value
+            ws.rows(i).Delete
+        End If
+        
+    Next i
+    
+    Application.ScreenUpdating = True
+End Sub
+
+Sub FilterRows(ByVal name As String, Optional ByVal lastRow As Long = 0)
+    
+    Dim ws As Worksheet
+    Dim rng As Range
+    Dim my_range As Range, range_down As Range
+    
+    Set ws = ActiveSheet
+    Set rng = ws.Range(ws.Cells(1, 1), ws.Cells(lastRow, 16))
+    
+    Select Case LCase(Trim(name))
+      
+        Case "uralhim", "opt2bUPD", "gabiks", "a5", "vovchik", "a5_mark"
+            Set range_down = ws.Range(ws.Cells(2, 1), ws.Cells(lastRow, 1))
+        
+        Case "", "opt2b", "loft", "сс", "cc", "kontur", "pra3dnik", _
+            "12sale", "usbmag", "lightpack", "sklad10"
+            Set range_down = ws.Range(ws.Cells(2, 2), ws.Cells(lastRow, 2))
+            
+           
+
+    End Select
+    
+    'чистим таблицу от лишних знаков и пробелов
+    
+    Dim arr As Variant
+    Dim i As Long
+    Dim s As String
+    
+    arr = range_down.Value2
+    
+    If range_down.Cells.CountLarge = 1 Then
+        If Not IsEmpty(arr) And Not IsError(arr) Then
+            s = CStr(arr)
+    
+            Do While Len(s) > 0 And Not Left$(s, 1) Like "[A-Za-zА-Яа-яЁё]"
+                s = Mid$(s, 2)
+            Loop
+    
+            range_down.Value2 = Application.Trim(s)
+        End If
+    Else
+        For i = 1 To UBound(arr, 1)
+            If Not IsError(arr(i, 1)) Then
+                s = CStr(arr(i, 1))
+    
+                Do While Len(s) > 0 And Not Left$(s, 1) Like "[A-Za-zА-Яа-яЁё]"
+                    s = Mid$(s, 2)
+                Loop
+    
+                arr(i, 1) = Application.Trim(s)
+            End If
+        Next i
+    
+        range_down.Value2 = arr
+    End If
+    
+    'гарантируем непустые заголовки
+    ws.Range(ws.Cells(1, 1), ws.Cells(1, 16)).value = " "
+    
+    rng.AutoFilter
+        
+    With ws.Sort
+        .SortFields.Clear
+        .SortFields.Add2 key:=range_down, _
+            SortOn:=xlSortOnValues, Order:=xlAscending, DataOption:=xlSortNormal
+        
+        .SetRange rng
+        .Header = xlYes
+        .MatchCase = False
+        .Orientation = xlTopToBottom
+        .SortMethod = xlPinYin
+        .Apply
+    End With
+    
+End Sub
+
+Sub FindInAllWorkbooks_Activate()
+    Dim wb As Workbook
+    Dim ws As Worksheet
+    Dim cell As Range
+    Dim findText As String
+    Dim firstAddress As String
+    Dim foundSomething As Boolean
+    
+    findText = InputBox("Введите текст для поиска:", "Поиск по всем открытым книгам")
+    If findText = "" Then Exit Sub
+    
+    Application.ScreenUpdating = False
+    foundSomething = False
+    
+    For Each wb In Application.Workbooks
+        For Each ws In wb.Worksheets
+            Set cell = ws.UsedRange.Find(What:=findText, LookIn:=xlValues, LookAt:=xlPart)
+            
+            If Not cell Is Nothing Then
+                firstAddress = cell.Address
+                Do
+                    foundSomething = True
+                    
+                    ' Активируем книгу, лист и найденную ячейку
+                    
+                    
+                    ' Подсветим найденную ячейку визуально
+                    'cell.Interior.Color = vbYellow
+                    
+                    ' Сообщим, где найдено
+                    If MsgBox("Найдено: " & findText & vbCrLf & _
+                              "Книга: " & wb.name & vbCrLf & _
+                              "Лист: " & ws.name & vbCrLf & _
+                              "Ячейка: " & cell.Address & vbCrLf & _
+                              vbCrLf & "Нажми 'Да' для продолжения поиска.", _
+                              vbYesNo + vbInformation, "Совпадение найдено") = vbNo Then
+                        Application.ScreenUpdating = True
+                        wb.Activate
+                        ws.Activate
+                        cell.Activate
+                        Exit Sub
+                    End If
+                    
+                    ' Возвращаем цвет (чтобы не оставалось жёлтых пятен)
+                    'cell.Interior.ColorIndex = xlNone
+                    
+                    Set cell = ws.UsedRange.FindNext(cell)
+                Loop While Not cell Is Nothing And cell.Address <> firstAddress
+            End If
+        Next ws
+    Next wb
+    
+    Application.ScreenUpdating = True
+    wb.Activate
+    ws.Activate
+    cell.Activate
+    
+    If Not foundSomething Then
+        MsgBox "Совпадений не найдено.", vbInformation
+    End If
+End Sub
+
+Sub Freeeeez()
+    ActiveWindow.ScrollRow = 1
+    With ActiveWindow
+        .SplitColumn = 0
+        .SplitRow = 1
+    End With
+    ActiveWindow.FreezePanes = True
+    
+End Sub
+
+' Вспомогательная: получить значение атрибута узла
+Private Function GetAttrValue(node As Object, attrName As String) As String
+    On Error Resume Next
+    Dim attr As Object
+    Set attr = node.Attributes.getNamedItem(attrName)
+    If Not attr Is Nothing Then GetAttrValue = Trim$(attr.text) Else GetAttrValue = ""
+End Function
+
+
+
+'====================================================================
+' ПОИСК КИЗ
+'
+' Ищем ТОЛЬКО:
+'
+' <КИЗ>значение</КИЗ>
+'
+' внутри текущего <СведТов>
+'
+'====================================================================
+
+Private Function GetKIZList(ByVal goodsNode As Object) As Collection
+
+    Dim result As New Collection
+
+    Dim kizNodes As Object
+    Dim kizNode As Object
+
+    Dim value As String
+
+
+    '------------------------------------------------------------
+    ' Ищем только элементы КИЗ внутри текущего товара
+    '------------------------------------------------------------
+
+    Set kizNodes = goodsNode.SelectNodes( _
+        ".//*[local-name()='КИЗ']")
+
+
+    If kizNodes Is Nothing Then
+
+        Set GetKIZList = result
+        Exit Function
+
+    End If
+
+
+    '------------------------------------------------------------
+    ' Забираем каждый КИЗ
+    '------------------------------------------------------------
+
+    For Each kizNode In kizNodes
+
+        value = Trim$(CStr(kizNode.text))
+
+        If Len(value) > 0 Then
+
+            AddUniqueCollection result, value
+
+        End If
+
+    Next kizNode
+
+
+    Set GetKIZList = result
+
+End Function
+
+'НОВАЯ с текстовыми датами
+Function GetNumberAndDate(name As String) As Variant
+    Dim my_range As Range
+    Dim fileName As String
+    Dim textVal As String
+    Dim posNum As Long
+    Dim result(1) As String
+    
+    result(0) = ""
+    result(1) = ""
+    
+    ' --- Логика выбора ячейки ---
+    Select Case LCase(Trim(name))
+        Case "сс", "cc"
+            Set my_range = Cells(2, 2)
+        Case "sklad10"
+            Set my_range = Cells(1, 1)
+        Case "kontur"
+            Set my_range = Cells(7, 2)
+        Case "a5"
+            GetNumberAndDate = result
+            Exit Function
+        Case "a5_mark"
+            Set my_range = Cells(1, 1)
+        Case "pra3dnik", "gabiks"
+            Set my_range = Range("A1")
+        Case "uralhim"
+            Set my_range = Cells(1, 3)
+        Case "opt2bUPD"
+            Set my_range = Cells(13, 2)
+        Case "lightpack"
+            Set my_range = Cells(1, 16)
+        Case "vovchik", "loft", "usbmag"
+            Set my_range = Cells(2, 2)
+        Case "12sale", "opt2b"
+            fileName = Left(ActiveWorkbook.name, InStrRev(ActiveWorkbook.name, ".") - 1)
+            result(0) = Split(fileName, "_")(0)
+            GetNumberAndDate = result
+            Exit Function
+    End Select
+    
+    If Not my_range Is Nothing Then
+        textVal = CStr(my_range.value)
+    Else
+        GetNumberAndDate = result
+        Exit Function
+    End If
+    
+    ' --- ИЗВЛЕЧЕНИЕ НОМЕРА ---
+    posNum = InStr(textVal, "№")
+    If posNum > 0 Then
+        Dim startNum As Long, endNum As Long
+        startNum = posNum + 1
+        Do While Mid(textVal, startNum, 1) = " "
+            startNum = startNum + 1
+        Loop
+        endNum = InStr(startNum, textVal, " ")
+        If endNum = 0 Then endNum = Len(textVal) + 1
+        result(0) = Trim(Mid(textVal, startNum, endNum - startNum))
+    End If
+    
+    ' --- ИЗВЛЕЧЕНИЕ ДАТЫ (Улучшенное) ---
+    Dim foundDate As String: foundDate = ""
+    
+    ' 1. Сначала ищем стандартный цифровой формат ДД.ММ.ГГГГ
+    Dim i As Long
+    For i = 1 To Len(textVal) - 9
+        Dim subStr As String
+        subStr = Mid(textVal, i, 10)
+        ' Проверка маски ##.##.####
+        If subStr Like "##.##.####" Then
+            foundDate = subStr
+            Exit For
+        End If
+    Next i
+    
+    ' 2. Если цифровой формат не найден, ищем текстовый (09 сентября 2026)
+    If foundDate = "" Then
+        Dim lowerText As String: lowerText = LCase(textVal)
+        Dim months As Variant, mIdx As Integer
+        ' Список корней месяцев для поиска
+        months = Array("янв", "фев", "мар", "апр", "ма", "июн", "июл", "авг", "сен", "окт", "ноя", "дек")
+        
+        For mIdx = 0 To 11
+            Dim mPos As Long
+            mPos = InStr(lowerText, months(mIdx))
+            
+            ' Если нашли упоминание месяца
+            If mPos > 0 Then
+                Dim dStr As String: dStr = ""
+                Dim yStr As String: yStr = ""
+                Dim p As Long
+                
+                ' Ищем число ДЕНЬ (слева от месяца)
+                For p = mPos - 1 To 1 Step -1
+                    If IsNumeric(Mid(lowerText, p, 1)) Then
+                        dStr = Mid(lowerText, p, 1) & dStr
+                    ElseIf dStr <> "" Then
+                        Exit For
+                    End If
+                Next p
+                
+                ' Ищем число ГОД (справа от месяца)
+                For p = mPos + Len(months(mIdx)) To Len(lowerText)
+                    If IsNumeric(Mid(lowerText, p, 1)) Then
+                        yStr = yStr & Mid(lowerText, p, 1)
+                        If Len(yStr) = 4 Then Exit For ' Нашли 4 цифры года
+                    ElseIf yStr <> "" And Not IsNumeric(Mid(lowerText, p, 1)) Then
+                        If Len(yStr) < 2 Then yStr = "" Else Exit For
+                    End If
+                Next p
+                
+                ' Если удалось собрать и день и год
+                If IsNumeric(dStr) And IsNumeric(yStr) And Len(yStr) = 4 Then
+                    ' Специальная проверка для "мая" vs "марта" (т.к. у них общий корень "ма")
+                    ' Если корень "ма", но это не май, ищем дальше (это подстраховка)
+                    foundDate = Format(dStr, "00") & "." & Format(mIdx + 1, "00") & "." & yStr
+                    Exit For
+                End If
+            End If
+        Next mIdx
+    End If
+    
+    result(1) = foundDate
+    GetNumberAndDate = result
+End Function
+
+'СТАРАЯ только цифры в дате
+Function GetNumberAndDate2(name As String) As Variant
+    Dim my_range As Range
+    Dim fileName As String
+    Dim textVal As String
+    Dim posNum As Long, posDate As Long
+    Dim result(1) As String
+    
+    ' Инициализация пустыми значениями
+    result(0) = ""
+    result(1) = ""
+    
+    ' --- Логика выбора ячейки (без изменений из вашего кода) ---
+    Select Case LCase(Trim(name))
+        Case "сс", "cc"
+            Set my_range = Cells(2, 2)
+        Case "sklad10"
+            Set my_range = Cells(7, 2)
+        Case "a5"
+            GetNumberAndDate = result
+            Exit Function
+        Case "a5_mark"
+            Set my_range = Cells(1, 1)
+        Case "pra3dnik", "gabiks"
+            Set my_range = Range("A1")
+        Case "uralhim"
+            Set my_range = Cells(1, 3)
+        Case "opt2bUPD"
+            Set my_range = Cells(13, 2)
+        Case "lightpack"
+            Set my_range = Cells(1, 16)
+        Case "vovchik", "loft", "usbmag"
+            Set my_range = Cells(2, 2)
+        Case "12sale", "kontur", "opt2b"
+            ' Для этих случаев берем из имени файла (только номер, даты там нет)
+            fileName = Left(ActiveWorkbook.name, InStrRev(ActiveWorkbook.name, ".") - 1)
+            result(0) = Split(fileName, "_")(0)
+            GetNumberAndDate = result
+            Exit Function
+    End Select
+    
+    ' Получаем текст из ячейки
+    If Not my_range Is Nothing Then
+        textVal = CStr(my_range.value)
+    Else
+        GetNumberAndDate = result
+        Exit Function
+    End If
+    
+    ' --- ЛОГИКА ИЗВЛЕЧЕНИЯ НОМЕРА ---
+    posNum = InStr(textVal, "№")
+    If posNum > 0 Then
+        ' Ищем начало номера (пропускаем "№" и пробелы)
+        Dim startNum As Long
+        startNum = posNum + 1
+        ' Пропускаем возможные пробелы после №
+        Do While Mid(textVal, startNum, 1) = " "
+            startNum = startNum + 1
+        Loop
+        
+        ' Ищем конец номера (следующий пробел или конец строки)
+        Dim endNum As Long
+        endNum = InStr(startNum, textVal, " ")
+        If endNum = 0 Then endNum = Len(textVal) + 1
+        
+        result(0) = Trim(Mid(textVal, startNum, endNum - startNum))
+    End If
+    
+    ' --- ЛОГИКА ИЗВЛЕЧЕНИЯ ДАТЫ (формат ДД.ММ.ГГГГ) ---
+    ' Ищем шаблон вида "от ДД.ММ.ГГГГ" или просто ДД.ММ.ГГГГ
+    ' Сначала пробуем найти после слова "от"
+    posDate = InStr(textVal, "от")
+    If posDate > 0 Then
+        ' Пропускаем слово "от" и пробелы
+        Dim startDate As Long
+        startDate = posDate + 2
+        Do While Mid(textVal, startDate, 1) = " "
+            startDate = startDate + 1
+        Loop
+        
+        ' Берем следующие 10 символов (длина ДД.ММ.ГГГГ)
+        If startDate + 9 <= Len(textVal) Then
+            Dim candidate As String
+            candidate = Mid(textVal, startDate, 10)
+            ' Простая проверка формата: есть точки на 3-й и 6-й позиции
+            If Len(candidate) = 10 And Mid(candidate, 3, 1) = "." And Mid(candidate, 6, 1) = "." Then
+                result(1) = candidate
+            End If
+        End If
+    Else
+        ' Если слова "от" нет, пробуем найти дату по маске ДД.ММ.ГГГГ в любом месте строки
+        Dim i As Long
+        For i = 1 To Len(textVal) - 9
+            Dim subStr As String
+            subStr = Mid(textVal, i, 10)
+            If Len(subStr) = 10 And Mid(subStr, 3, 1) = "." And Mid(subStr, 6, 1) = "." Then
+                ' Дополнительная проверка: чтобы это были цифры
+                If IsNumeric(Left(subStr, 2)) And IsNumeric(Mid(subStr, 4, 2)) And IsNumeric(Right(subStr, 4)) Then
+                    result(1) = subStr
+                    Exit For
+                End If
+            End If
+        Next i
+    End If
+    
+    GetNumberAndDate = result
+End Function
+
+
+
+'====================================================================
+' ПОЛУЧИТЬ АТРИБУТ XML
+'
+' Используется вместо проблемного:
+'
+' node.Attributes.getNamedItem(...)
+'
+'====================================================================
+
+Private Function GetXMLAttribute( _
+            ByVal node As Object, _
+            ByVal attributeName As String) As String
+
+    Dim value As Variant
+
+    GetXMLAttribute = ""
+
+    If node Is Nothing Then Exit Function
+
+    On Error GoTo ExitFunction
+
+    value = node.getAttribute(attributeName)
+
+    If Not IsNull(value) Then
+
+        GetXMLAttribute = CStr(value)
+
+    End If
+
+ExitFunction:
+
+End Function
+Sub hide_columns()
+
+    Dim ws As Worksheet
+    Dim rng As Range
+    Dim allHidden As Boolean
+
+    Set ws = ActiveSheet
+    Set rng = ws.Range(ws.Columns(14), ws.Columns(16)) ' 14-16 = N:P
+
+    allHidden = (ws.Columns(14).Hidden And ws.Columns(15).Hidden And ws.Columns(16).Hidden)
+    rng.EntireColumn.Hidden = Not allHidden
+
+End Sub
+
+
+
+'====================================================================
+' ИМПОРТ XML
+'====================================================================
+
+Private Function ImportLightpackXML(ByVal ws As Worksheet) As Variant
+
+    Dim fd As FileDialog
+    Dim xmlFile As String
+
+    Dim xml As Object
+    Dim invoiceNode As Object
+    Dim goodsNodes As Object
+    Dim goodsNode As Object
+    Dim dopNode As Object
+
+    Dim num(0 To 1) As Variant
+
+    Dim rowOut As Long
+
+    Dim productName As String
+    Dim productCode As String
+    Dim quantity As String
+    Dim totalPrice As String
+    Dim gtin As String
+
+    Dim kizList As Collection
+    Dim kiz As Variant
+
+    Dim foundIdentity As Boolean
+
+
+    '============================================================
+    ' ВЫБОР XML
+    '============================================================
+
+    Set fd = Application.FileDialog(msoFileDialogFilePicker)
+
+    With fd
+
+        .Title = "Выберите XML-документ"
+
+        .AllowMultiSelect = False
+
+        .Filters.Clear
+        .Filters.Add "XML-файлы", "*.xml"
+        .Filters.Add "Все файлы", "*.*"
+
+        If .Show <> -1 Then
+
+            ImportLightpackXML = Empty
+            Exit Function
+
+        End If
+
+        xmlFile = .SelectedItems(1)
+
+    End With
+
+
+    '============================================================
+    ' ЗАГРУЗКА XML
+    '============================================================
+
+    Set xml = CreateObject("MSXML2.DOMDocument.6.0")
+
+    xml.async = False
+    xml.validateOnParse = False
+    xml.resolveExternals = False
+
+    If Not xml.Load(xmlFile) Then
+
+        MsgBox "Не удалось загрузить XML." & vbCrLf & vbCrLf & _
+               "Ошибка: " & xml.parseError.Reason & vbCrLf & _
+               "Строка: " & xml.parseError.line & vbCrLf & _
+               "Позиция: " & xml.parseError.Linepos, _
+               vbCritical, _
+               "Ошибка XML"
+
+        ImportLightpackXML = Empty
+        Exit Function
+
+    End If
+
+
+    '============================================================
+    ' СвСчФакт
+    '============================================================
+
+    Set invoiceNode = xml.SelectSingleNode( _
+        "//*[local-name()='СвСчФакт']")
+
+    If invoiceNode Is Nothing Then
+
+        MsgBox "В XML не найден элемент <СвСчФакт>.", _
+               vbCritical, _
+               "Ошибка XML"
+
+        ImportLightpackXML = Empty
+        Exit Function
+
+    End If
+
+
+    '============================================================
+    ' НОМЕР ДОКУМЕНТА
+    '============================================================
+
+    num(0) = GetXMLAttribute(invoiceNode, "НомерДок")
+
+
+    '============================================================
+    ' ДАТА ДОКУМЕНТА
+    '
+    ' 28.09.2026 -> 26-09-28
+    '============================================================
+
+    num(1) = ConvertDateToYYMMDD( _
+                    GetXMLAttribute(invoiceNode, "ДатаДок"))
+
+
+    '============================================================
+    ' ОЧИЩАЕМ СТАРУЮ ТАБЛИЦУ
+    '============================================================
+
+    ws.rows("2:" & ws.rows.Count).ClearContents
+
+
+    '============================================================
+    ' НАХОДИМ ВСЕ СведТов
+    '============================================================
+
+    Set goodsNodes = xml.SelectNodes( _
+        "//*[local-name()='СведТов']")
+
+    If goodsNodes Is Nothing Then
+
+        MsgBox "В XML не найдено ни одного <СведТов>.", _
+               vbCritical, _
+               "Ошибка XML"
+
+        ImportLightpackXML = Empty
+        Exit Function
+
+    End If
+
+
+    If goodsNodes.Length = 0 Then
+
+        MsgBox "В XML не найдено ни одного товара.", _
+               vbCritical, _
+               "Ошибка XML"
+
+        ImportLightpackXML = Empty
+        Exit Function
+
+    End If
+
+
+    '============================================================
+    ' НАЧАЛО ТАБЛИЦЫ
+    '============================================================
+
+    rowOut = 2
+
+
+    '============================================================
+    ' ОБРАБАТЫВАЕМ ТОВАРЫ
+    '============================================================
+
+    For Each goodsNode In goodsNodes
+
+
+        '--------------------------------------------------------
+        ' B = НаимТов
+        '--------------------------------------------------------
+
+        productName = GetXMLAttribute(goodsNode, "НаимТов")
+
+
+        '--------------------------------------------------------
+        ' F = КолТов
+        '--------------------------------------------------------
+
+        quantity = GetXMLAttribute(goodsNode, "КолТов")
+
+
+        '--------------------------------------------------------
+        ' K = СтТовУчНал
+        '--------------------------------------------------------
+
+        totalPrice = GetXMLAttribute(goodsNode, "СтТовУчНал")
+
+
+        '--------------------------------------------------------
+        ' Находим ДопСведТов
+        '--------------------------------------------------------
+
+        Set dopNode = goodsNode.SelectSingleNode( _
+            "./*[local-name()='ДопСведТов']")
+
+
+        '--------------------------------------------------------
+        ' C = КодТов
+        '
+        ' КодТов находится внутри ДопСведТов
+        '--------------------------------------------------------
+
+        productCode = ""
+
+        If Not dopNode Is Nothing Then
+
+            productCode = GetXMLAttribute( _
+                dopNode, _
+                "КодТов")
+
+        End If
+
+
+        '--------------------------------------------------------
+        ' D = ГТИН
+        '--------------------------------------------------------
+
+        gtin = ""
+
+        If Not dopNode Is Nothing Then
+
+            gtin = GetXMLAttribute( _
+                dopNode, _
+                "ГТИН")
+
+        End If
+
+
+        '========================================================
+        ' ИЩЕМ КИЗ
+        '
+        ' Структура:
+        '
+        ' <ДопСведТов ...>
+        '
+        '     <НомСредИдентТов>
+        '
+        '         <КИЗ>...</КИЗ>
+        '
+        '     </НомСредИдентТов>
+        '
+        ' </ДопСведТов>
+        '
+        '========================================================
+
+        Set kizList = GetKIZList(goodsNode)
+
+
+        foundIdentity = False
+
+
+        '========================================================
+        ' ЕСЛИ ЕСТЬ КИЗЫ
+        '
+        ' Каждый КИЗ = отдельная строка
+        '========================================================
+
+        If kizList.Count > 0 Then
+
+            For Each kiz In kizList
+
+                WriteLightpackRow _
+                    ws, _
+                    rowOut, _
+                    productName, _
+                    productCode, _
+                    CStr(kiz), _
+                    quantity, _
+                    totalPrice
+
+                rowOut = rowOut + 1
+
+            Next kiz
+
+            foundIdentity = True
+
+        End If
+
+
+        '========================================================
+        ' ЕСЛИ КИЗОВ НЕТ, НО ЕСТЬ ГТИН
+        '
+        ' Одна строка товара
+        '========================================================
+
+        If Not foundIdentity Then
+
+            If Len(gtin) > 0 Then
+
+                WriteLightpackRow _
+                    ws, _
+                    rowOut, _
+                    productName, _
+                    productCode, _
+                    gtin, _
+                    quantity, _
+                    totalPrice
+
+                rowOut = rowOut + 1
+
+                foundIdentity = True
+
+            End If
+
+        End If
+
+
+        '========================================================
+        ' ЕСЛИ НЕТ НИ КИЗ, НИ ГТИН
+        '
+        ' Всё равно создаём строку
+        '========================================================
+
+        If Not foundIdentity Then
+
+            WriteLightpackRow _
+                ws, _
+                rowOut, _
+                productName, _
+                productCode, _
+                "", _
+                quantity, _
+                totalPrice
+
+            rowOut = rowOut + 1
+
+        End If
+
+
+    Next goodsNode
+
+
+    '============================================================
+    ' ТЕКСТОВЫЕ СТОЛБЦЫ С КОДАМИ
+    '============================================================
+
+    ws.Columns(3).NumberFormat = "@"
+    ws.Columns(4).NumberFormat = "@"
+
+
+    '============================================================
+    ' ВОЗВРАЩАЕМ НОМЕР И ДАТУ
+    '============================================================
+
+    ImportLightpackXML = num
+
+End Function
+Sub Name_Art_Prod(Optional ByVal lastRow As Long = 0)
+
+    Dim ws As Worksheet
+    Dim cell_ As Range
+    Dim targetRange As Range
+
+    Set ws = ActiveSheet
+    
+    If lastRow < 2 Then
+        lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+            If lastRow < 2 Then
+                MsgBox "В столбце 1 нет данных", vbInformation
+                Exit Sub
+            End If
+    End If
+    
+    Set baseRange = ws.Range(ws.Cells(2, 1), ws.Cells(lastRow, 1))
+    
+    Dim arr As Variant
+    Dim i As Long
+    
+    arr = baseRange.Value2
+    
+    If baseRange.Cells.CountLarge = 1 Then
+        If Len(CStr(arr)) > 0 Then
+            If Right$(CStr(arr), 1) = "." Or Right$(CStr(arr), 1) = "," Then
+                baseRange.Value2 = Left$(CStr(arr), Len(CStr(arr)) - 1)
+            End If
+        End If
+    Else
+        For i = 1 To UBound(arr, 1)
+            If Not IsError(arr(i, 1)) Then
+                If Len(CStr(arr(i, 1))) > 0 Then
+                    If Right$(CStr(arr(i, 1)), 1) = "." Or Right$(CStr(arr(i, 1)), 1) = "," Then
+                        arr(i, 1) = Left$(CStr(arr(i, 1)), Len(CStr(arr(i, 1))) - 1)
+                    End If
+                End If
+            End If
+        Next i
+    
+        baseRange.Value2 = arr
+    End If
+    
+     ' --- Изменить value 5-го столбца ---
+
+    Dim arr1 As Variant, arr4 As Variant, arr5 As Variant
+    Dim result As Variant
+    Dim n As Long
+    
+    n = lastRow - 1
+    
+    If n > 0 Then
+        arr1 = ws.Range(ws.Cells(2, 1), ws.Cells(lastRow, 1)).Value2
+        arr4 = ws.Range(ws.Cells(2, 4), ws.Cells(lastRow, 4)).Value2
+        arr5 = ws.Range(ws.Cells(2, 5), ws.Cells(lastRow, 5)).Value2
+    
+        ReDim result(1 To n, 1 To 1)
+    
+        For i = 1 To n
+            If Len(CStr(arr4(i, 1))) = 0 Or InStr(1, CStr(arr1(i, 1)), "Открытка", vbTextCompare) > 0 Then
+                result(i, 1) = arr5(i, 1)
+            Else
+                result(i, 1) = CStr(arr5(i, 1)) & " /" & CStr(arr4(i, 1)) & "/"
+            End If
+        Next i
+    
+        ws.Range(ws.Cells(2, 5), ws.Cells(lastRow, 5)).Value2 = result
+    End If
+
+    ' --- Очистить 4-й столбец ---
+    ws.Range(ws.Cells(2, 4), ws.Cells(lastRow, 4)).ClearContents
+
+    
+    baseRange.Offset(, 1).FormulaR1C1 = "=RC[-1]&IF(ISBLANK(RC[3]),"""","" ""&RC[3])"
+    
+End Sub
+Private Sub Name_Art_Prod_start()
+    Call Name_Art_Prod
+End Sub
+
+
+Function number(name As String) As String
+    Dim my_range As Range
+    Dim fileName As String
+
+    Select Case LCase(Trim(name))
+        Case "сс", "cc"
+            Set my_range = Cells(2, 2)
+            
+        Case "sklad10"
+            Set my_range = Cells(7, 2)
+            
+        Case "a5"
+            Exit Function
+        
+        Case "a5_mark"
+            Set my_range = Cells(1, 1)
+            
+        'Case "kontur"
+        '    Set my_range = Range("B1")
+            
+        Case "pra3dnik", "gabiks"
+            Set my_range = Range("A1")
+            
+        Case "uralhim"
+            Set my_range = Cells(1, 3)
+            
+        Case "opt2bUPD"
+            Set my_range = Cells(13, 2)
+            
+        Case "lightpack"
+            Set my_range = Cells(1, 16)
+            
+        Case "vovchik", "loft", "usbmag"
+            Set my_range = Cells(2, 2)
+            
+        Case "12sale", "kontur", "opt2b"
+            fileName = Left(ActiveWorkbook.name, InStrRev(ActiveWorkbook.name, ".") - 1)
+            number = Split(fileName, "_")(0)
+            Exit Function
+            
+    End Select
+    
+    Dim pos1 As Integer, pos2 As Integer
+    
+    pos1 = InStr(my_range, "№") + 1
+    pos2 = InStr(pos1 + 1, my_range, " ")
+    If pos2 <> 0 Then
+        number = Trim(Mid(my_range, pos1, pos2 - pos1))
+    Else
+        number = Trim(Mid(my_range, pos1, Len(my_range)))
+    End If
+    Debug.Print number
+    
+    'MsgBox number
+End Function
+
+Sub Repair_Value(ByVal name As String)
+
+    Dim my_range As Range
+    
+    If name = "CC" Then
+        Set my_range = Range(Range("C2"), Range("C2").End(xlDown)).Offset(, -2)
+    ElseIf name = "A5" Then
+        Set my_range = Range("C:C,F:F,K:K")
+    ElseIf name = "KONTUR" Then
+        Set my_range = Columns(4)
+    ElseIf name = "LOFT" Then
+        Set my_range = Union(Columns(2), Columns(3))
+    ElseIf name = "12sale" Then
+        Set my_range = Union(Columns(1), Columns(3))
+    ElseIf name = "ceni" Then
+        Set my_range = Columns(3)
+    End If
+    
+    my_range.Select
+    Dim rArea As Range
+    On Error Resume Next
+    ActiveWindow.RangeSelection.SpecialCells(xlCellTypeConstants).Select
+    If Err Then Exit Sub
+    With Application: .ScreenUpdating = False: .EnableEvents = False: .Calculation = xlManual: End With
+    For Each rArea In Selection.Areas
+    rArea.FormulaLocal = rArea.FormulaLocal
+    Next rArea
+    With Application: .ScreenUpdating = True: .EnableEvents = True: .Calculation = xlAutomatic: End With
+    
+End Sub
+Sub ReplaceLineBreaksInColumn2()
+    Dim ws As Worksheet
+    Dim cell As Range
+    Dim lastRow As Long
+    
+    Set ws = ActiveSheet
+    
+    ' ??????? ????????? ??????????? ?????? ? ??????? B
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    
+    ' ???????? ?? ???? ??????? ?? 1 ?? lastRow
+    For Each cell In ws.Range("B1:B" & lastRow)
+        If Not IsEmpty(cell.value) And Not IsError(cell.value) Then
+            cell.value = CStr(cell.value)
+            cell.value = Replace(cell.value, vbLf, " ")
+            cell.value = Replace(cell.value, vbCrLf, " ")
+            cell.value = Replace(cell.value, vbCr, " ")
+            cell.value = Trim(cell.value)
+        End If
+    Next cell
+
+End Sub
+
+Sub revisia()
+'
+' revisia Макрос
+'
+
+'
+    Columns("D:D").Select
+    Application.WindowState = xlMaximized
+    Range("D:D,J:J").Select
+    Range("J1").Activate
+
+    Selection.NumberFormat = "0"
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlBottom
+        .WrapText = False
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Range("E:F,G:G").Select
+    Range("G1").Activate
+    Selection.Delete Shift:=xlToLeft
+    Range("F2").Select
+    Application.CutCopyMode = False
+    ActiveCell.FormulaR1C1 = "=RC[1]-RC[-2]"
+    Range("F2").Select
+    Selection.Copy
+    Range(Selection, ActiveCell.SpecialCells(xlLastCell)).Select
+    Application.CutCopyMode = False
+    ActiveCell.FormulaR1C1 = ""
+    Range("F6").Select
+    Range("F2").Select
+    Selection.Copy
+    Range(Selection, ActiveCell.SpecialCells(xlLastCell)).Select
+    ActiveSheet.Paste
+    Columns("G:J").Select
+    Application.CutCopyMode = False
+    Selection.ClearContents
+    Columns("G:G").Select
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .Color = 5296274
+        .TintAndShade = 0
+        .PatternTintAndShade = 0
+    End With
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    Selection.Font.Bold = True
+    Range("G29672").Select
+    ActiveCell.FormulaR1C1 = ""
+    Range("G1").Select
+    ActiveCell.FormulaR1C1 = " "
+    Range("A1:G29713").Select
+    Selection.AutoFilter
+    ActiveWorkbook.Worksheets("Sheet0").AutoFilter.Sort.SortFields.Clear
+    ActiveWorkbook.Worksheets("Sheet0").AutoFilter.Sort.SortFields.Add2 key:= _
+        Range("E2:E29713"), SortOn:=xlSortOnValues, Order:=xlAscending, DataOption _
+        :=xlSortNormal
+    ActiveWorkbook.Worksheets("Sheet0").AutoFilter.Sort.SortFields.Add2 key:= _
+        Range("A2:A29713"), SortOn:=xlSortOnValues, Order:=xlAscending, DataOption _
+        :=xlSortNormal
+    With ActiveWorkbook.Worksheets("Sheet0").AutoFilter.Sort
+        .Header = xlYes
+        .MatchCase = False
+        .Orientation = xlTopToBottom
+        .SortMethod = xlPinYin
+        .Apply
+    End With
+    ActiveSheet.Range("$A$1:$G$29713").AutoFilter Field:=4, Criteria1:=Array( _
+        "1", "-1", "10", "100", "11", "12", "120", "129", "13", "139", "14", "143", "144", "146", _
+        "15", "16", "17", "18", "182", "185", "19", "2", "-2", "20", "21", "210", "22", "23", "24", _
+        "25", "26", "27", "275", "28", "280", "284", "29", "3", "-3", "30", "31", "32", "327", "33", _
+        "341", "35", "38", "4", "-4", "40", "-40", "41", "42", "43", "45", "47", "48", "488", "49", _
+        "5", "-5", "50", "500", "53", "54", "56", "58", "6", "60", "62", "63", "66", "68", "69", "7", _
+        "72", "75", "76", "8", "81", "82", "85", "86", "89", "9", "90", "92", "95", "96", "97", "98") _
+        , Operator:=xlFilterValues
+    Columns("D:D").Select
+    Selection.FormatConditions.Add Type:=xlCellValue, Operator:=xlEqual, _
+        Formula1:="=RC7"
+    Selection.FormatConditions(Selection.FormatConditions.Count).SetFirstPriority
+    With Selection.FormatConditions(1).Font
+        .Color = -16383844
+        .TintAndShade = 0
+    End With
+    With Selection.FormatConditions(1).Interior
+        .PatternColorIndex = xlAutomatic
+        .Color = 13551615
+        .TintAndShade = 0
+    End With
+    Selection.FormatConditions(1).StopIfTrue = False
+    Columns("G:G").Select
+    Selection.FormatConditions.Add Type:=xlCellValue, Operator:=xlEqual, _
+        Formula1:="=RC4"
+    Selection.FormatConditions(Selection.FormatConditions.Count).SetFirstPriority
+    With Selection.FormatConditions(1).Font
+        .Color = -16383844
+        .TintAndShade = 0
+    End With
+    With Selection.FormatConditions(1).Interior
+        .PatternColorIndex = xlAutomatic
+        .Color = 13551615
+        .TintAndShade = 0
+    End With
+    Selection.FormatConditions(1).StopIfTrue = False
+    Range("E50").Select
+    ChDir "F:\магазин\ревизия"
+End Sub
+Sub rowscols_for_delit()
+    Dim items As Variant
+    items = Array("Код", "Товар", "Кол", "Цена", "Сумма")
+    i = 1
+    Dim tcell As Range
+
+    For Each item In items
+        Set tcell = Worksheets(1).UsedRange.Find(item, SearchDirection:=xlNext)
+        Dim range1 As Range
+        Set range1 = Range(Columns(i), Columns(tcell.Column - 1))
+        i = i + 1
+        range1.Delete Shift:=xlToLeft
+    Next
+    rows("1:" & tcell.Row - 1).Delete Shift:=xlUp
+    Range(Columns(i), Columns(i + 10)).Delete Shift:=xlToLeft
+    Dim lastRow As Integer
+    lastRow = Range("b65536").End(xlUp).Row
+    rows(lastRow + 1 & ":" & lastRow + 15).Delete Shift:=xlUp
+End Sub
+
+Sub Save_As(name As String, Optional num As Variant, Optional ByVal lastRow As Long = 0)
+    Dim fileName As String
+    Dim dtToday As String
+    Dim dtDoc As String
+    Dim numStr As String
+    Dim filePath As String
+    Dim fn As String
+    Dim ws As Worksheet
+    
+    Set ws = ActiveSheet
+    
+    ' --- ШАПКА: проверка пустоты num ---
+    numStr = ""
+    dtDoc = ""
+    
+    If Not IsMissing(num) Then
+        If IsArray(num) Then
+            numStr = Trim(CStr(num(0)))
+            If UBound(num) >= 1 Then dtDoc = Trim(CStr(num(1)))
+        Else
+            ' Если передана обычная строка, а не массив
+            numStr = Trim(CStr(num))
+        End If
+    End If
+    
+    ' Если дата из документа пустая — берём сегодняшнюю в формате yy-mm-dd
+    If dtDoc <> "" Then
+        ' Переводим ДД.ММ.ГГГГ > yy-mm-dd
+        Dim parts() As String
+        parts = Split(dtDoc, ".")
+        If UBound(parts) = 2 Then
+            dtDoc = Right(parts(2), 2) & "-" & parts(1) & "-" & parts(0)
+        End If
+    Else
+        dtDoc = Format(Date, "yy-mm-dd")
+    End If
+    
+    dtToday = Format(Date, "yy-mm-dd")
+    
+    If lastRow < 2 Then
+        lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+        If lastRow < 2 Then
+            MsgBox "В столбце 2 нет данных", vbInformation
+            Exit Sub
+        End If
+    End If
+    
+    filePath = "F:\магазин\накладные\"
+    
+    Select Case LCase(Trim(name))
+        Case "а5", "a5"
+            fn = Split(ActiveWorkbook.name, "_")(0)
+            fileName = dtToday & " " & "A5 " & fn
+        
+        Case "а5_mark", "a5_mark"
+            fileName = dtDoc & " " & "A5 " & numStr
+            
+        Case "opt2b_2"
+            fn = Split(ActiveWorkbook.name, ".")(0)
+            fileName = dtToday & " " & "opt2b " & fn
+            
+        Case "uralhim"
+            If InStr(ActiveWorkbook.name, "№ ") > 0 Then
+                fn = Split(ActiveWorkbook.name, "№ ")(1)
+                fileName = dtDoc & " " & "УралХим " & Left(fn, Len(fn) - 4)
+            Else
+                fileName = dtDoc & " " & "УралХим " & numStr
+            End If
+            
+        Case Else
+            fileName = dtDoc & " " & name & " " & numStr
+            
+    End Select
+    
+    ' Чистим двойные пробелы и лишние концы (на случай пустого numStr)
+    Do While InStr(fileName, "  ") > 0
+        fileName = Replace(fileName, "  ", " ")
+    Loop
+    fileName = Trim(fileName)
+    
+    Application.DisplayAlerts = False
+    ActiveWorkbook.SaveAs fileName:=filePath & fileName, FileFormat:=52
+    Application.DisplayAlerts = True
+    
+    Dim fc1 As FormatCondition
+   
+    Set fc1 = ws.Range(ws.Cells(2, 3), ws.Cells(lastRow, 3)).FormatConditions.Add( _
+        Type:=xlExpression, _
+        Formula1:="=ЕСЛИ(НЕ(ЕПУСТО(RC));ЕСЛИ(RC=RC13;ИСТИНА;ЛОЖЬ);ЛОЖЬ)")
+    'красим условие
+    fc1.Font.Color = -16383844
+    With fc1.Interior
+        .PatternColorIndex = xlAutomatic
+        .Color = 15773696
+        .TintAndShade = 0
+    End With
+    
+    'вынести дальнейшее в основное тело
+    Call CreateEventProcedure_WS_SelectionChange(lastRow)
+    
+    ActiveWorkbook.Save
+    
+End Sub
+ 
+Sub Search_in_all_WB()
+    Dim usrInput As Variant
+    Dim wb As Workbook
+    Dim spisok As String
+    
+    Do
+        usrInput = InputBox("", "Поиск по всем открытым книгам")
+    Loop While usrInput = vbNullString
+     
+         
+         
+         
+    'Dim numb As Integer
+    'numb = 1
+    For Each wb In Workbooks
+        If Not wb.name = "PERSONAL.XLSB" Then
+            'wb.Activate
+                    
+            'Debug.Print numb & ") " & wb.name
+            'numb = numb + 1
+            For Each sh In wb.Worksheets
+                'If sh.Visible = True Then
+                                       
+                    Debug.Print wb.name
+                    Set fcell = sh.Range(Range("A2"), Range("A2").End(xlDown).Offset(, 4)).Find(What:=usrInput, LookIn:=xlValues, LookAt:=xlWhole)
+                    If Not fcell Is Nothing Then
+                        Debug.Print "Найдено"
+                        spisok = spisok + (vbCrLf & "Файл: " & Split(ActiveWorkbook.name, " ")(1) & "Cтрока: " & CStr(fcell.Row))
+                        'MsgBox ("Файл: " & Split(ActiveWorkbook.name, " ")(1) & vbCrLf & "Cтрока: " & CStr(fcell.Row))
+                        'wb.Activate
+                        
+                        'fcell.Activate
+                    End If
+                'End If
+            Next sh
+        End If
+    Next wb
+    MsgBox (spisok)
+End Sub
+
+Sub splitBarcodes_duplicateRows(Optional ByVal name As String = "")
+    Dim ws As Worksheet
+    Dim targetCol As Long
+    Dim lastcol As Long
+    Dim lastRow As Long
+    Dim i As Long
+    Dim col2Val As String
+    Dim parts() As String
+    Dim j As Long
+    
+    Set ws = ActiveSheet
+    ' Определяем последнюю заполненную строку по второму столбцу
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    lastcol = ws.Cells(1, ws.Columns.Count).End(xlToLeft).Column
+        
+    Select Case LCase(Trim(name))
+        Case "loft", "vovchik", "12sale", "a5", "а5", "a5_mark", "а5_mark", _
+        "cc", "сс", "kontur", "opt2b", "usbmag", "sklad10", "lightpack"
+            targetCol = 3
+        Case Else
+            targetCol = 2
+    End Select
+    
+
+    ' Идем снизу вверх, чтобы при добавлении строк не сбивался счетчик
+    For i = lastRow To 2 Step -1
+        Dim v As Variant
+        v = ws.Cells(i, targetCol).Value2
+        
+        If VarType(v) = vbString Then
+            col2Val = v
+        ElseIf IsNumeric(v) Then
+            col2Val = Format$(v, "0")   ' без экспоненты
+        Else
+            col2Val = CStr(v)
+        End If
+        
+        'убираем "." и "," в конце
+        If Right(col2Val, 1) = "." Or Right(col2Val, 1) = "," Or Right(col2Val, 1) = ";" Then
+            col2Val = Left(col2Val, Len(col2Val) - 1)
+            ws.Cells(i, targetCol).value = col2Val
+        End If
+        
+        ' Проверяем наличие любого из разделителей
+        If InStr(col2Val, ";") > 0 Or InStr(col2Val, ",") > 0 Then
+            ' Определяем активный разделитель
+            If InStr(col2Val, ";") > 0 Then
+                parts = Split(col2Val, ";")
+            Else
+                parts = Split(col2Val, ",")
+            End If
+            
+            Select Case LCase(Trim(name))
+                Case "vovchik", "12sale", "cc", "сс", "usbmag", "loft", "kontur", "opt2b"
+                ' Вставляем новые строки для всех элементов, кроме первого
+                For j = 1 To UBound(parts)
+                    ' Копируем всю строку целиком
+                    ws.rows(i + 1).Insert Shift:=xlDown
+
+                    ' Копируем значения и формулы напрямую
+                    ws.Range(ws.Cells(i, 1), ws.Cells(i, lastcol)).Copy
+                    ws.Cells(i + 1, 1).PasteSpecial Paste:=xlPasteAll
+                    Application.CutCopyMode = False
+                    
+                    ' Заменяем только нужные ячейки
+                    ws.Cells(i + 1, 6).value = 0
+                    ws.Cells(i + 1, 3).value = Trim(parts(j))
+                    ws.Cells(i + 1, 3).Interior.Color = 49407
+                Next j
+                
+                ' Заменяем значение в оригинальной строке на первый элемент
+                ' Остальные данные в этой строке (в т.ч. 1 и 7 столбцы) остаются без изменений
+                ws.Cells(i, 3).value = Trim(parts(0))
+                ws.Cells(i, 3).Interior.Color = 49407
+                ws.Cells(i, 3).NumberFormat = "0"
+                
+             Case Else
+                ' Вставляем новые строки для всех элементов, кроме первого
+                For j = 1 To UBound(parts)
+                    ' Копируем всю строку целиком
+                    ws.Range(ws.Cells(i, 1), ws.Cells(i, lastcol)).Copy
+                    ws.Cells(i + 1, 1).PasteSpecial Paste:=xlPasteAll
+                    Application.CutCopyMode = False
+                    
+                    ' Заменяем только нужные ячейки
+                    ws.Cells(i + 1, 2).value = Trim(parts(j))
+                    ws.Cells(i + 1, 2).Interior.Color = 49407
+                Next j
+                
+                ' Заменяем значение в оригинальной строке на первый элемент
+                ws.Cells(i, 2).value = Trim(parts(0))
+                ws.Cells(i, 2).Interior.Color = 49407
+                ws.Cells(i, 2).NumberFormat = "0"
+ 
+            End Select
+        Else
+            ws.Cells(i, 3).value = Left(col2Val, 13)
+            ws.Cells(i, 3).NumberFormat = "0"
+        End If
+    Next i
+End Sub
+Sub ubratrazrivi()
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    
+    ws.rows("2:3").Delete
+    Set f = ws.Cells.Find(What:="Код товара", LookAt:=xlPart, LookIn:=xlValues)
+    
+    If Not f Is Nothing Then
+        FirstFound = f.Address
+        Do
+            delRow = f.Row
+            firstRow = Application.Max(1, delRow - 2)
+            lastRow = delRow + 2
+            
+            ws.rows(delRow - 2 & ":" & delRow + 2).Delete
+            
+            Set f = ws.Cells.Find(What:="Код товара", LookAt:=xlPart, LookIn:=xlValues)
+            If f Is Nothing Then Exit Do
+            FirstFound = f.Address
+        Loop
+    End If
+End Sub
+
+
+
+'====================================================================
+' ЗАПИСЬ СТРОКИ
+'
+' B = НаимТов
+' C = КодТов
+' D = КИЗ / ГТИН
+' F = КолТов
+' J = СтТовУчНал / КолТов
+' K = СтТовУчНал
+'
+'====================================================================
+
+Private Sub WriteLightpackRow( _
+            ByVal ws As Worksheet, _
+            ByVal rowNum As Long, _
+            ByVal productName As String, _
+            ByVal productCode As String, _
+            ByVal barcode As String, _
+            ByVal quantity As String, _
+            ByVal totalPrice As String)
+
+
+    '------------------------------------------------------------
+    ' B — Наименование
+    '------------------------------------------------------------
+
+    ws.Cells(rowNum, 2).value = productName
+
+
+    '------------------------------------------------------------
+    ' C — КодТов
+    '------------------------------------------------------------
+
+    ws.Cells(rowNum, 3).NumberFormat = "@"
+    ws.Cells(rowNum, 3).value = productCode
+
+
+    '------------------------------------------------------------
+    ' D — КИЗ / ГТИН
+    '------------------------------------------------------------
+
+    ws.Cells(rowNum, 4).NumberFormat = "@"
+    ws.Cells(rowNum, 4).value = barcode
+
+
+    '------------------------------------------------------------
+    ' F — КолТов
+    '------------------------------------------------------------
+
+    If Len(quantity) > 0 Then
+
+        If IsNumeric(Replace(quantity, ".", ",")) Then
+
+            ws.Cells(rowNum, 6).value = _
+                CDbl(Replace(quantity, ".", Application.DecimalSeparator))
+
+        Else
+
+            ws.Cells(rowNum, 6).value = quantity
+
+        End If
+
+    End If
+
+
+    '------------------------------------------------------------
+    ' K — СтТовУчНал
+    '------------------------------------------------------------
+
+    If Len(totalPrice) > 0 Then
+
+        If IsNumeric(Replace(totalPrice, ".", ",")) Then
+
+            ws.Cells(rowNum, 11).value = _
+                CDbl(Replace(totalPrice, ".", Application.DecimalSeparator))
+
+        Else
+
+            ws.Cells(rowNum, 11).value = totalPrice
+
+        End If
+
+    End If
+
+
+    '------------------------------------------------------------
+    ' J — Цена за единицу
+    '
+    ' K / F
+    '------------------------------------------------------------
+
+    ws.Cells(rowNum, 10).FormulaR1C1 = _
+        "=IFERROR(RC[1]/RC[-4],"""")"
+
+
+End Sub
+
+Sub УбратьКавычки2столбик(Optional ByVal name As String = "", Optional ByVal LRow As Long = 0)
+    
+    Dim lastRow As Long
+    Dim rng As Range
+    Dim ws As Worksheet
+    Set ws = ActiveSheet
+    
+    If LRow < 2 Then
+        lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+    Else
+        lastRow = LRow
+    End If
+    
+    Select Case LCase(name)
+        Case "a5", "а5"
+            ' Работаем с 1-м столбцом (B)
+            Set rng = ws.Range(ws.Cells(1, 1), ws.Cells(lastRow, 1))
+        Case Else
+            ' Работаем со 2-м столбцом (B)
+            Set rng = ws.Range(ws.Cells(1, 2), ws.Cells(lastRow, 2))
+    End Select
+
+    With rng
+        
+        ' 1. Обычные двойные кавычки " (в VBA их нужно писать четыре раза подряд """")
+        .Replace What:="""", Replacement:="", LookAt:=xlPart
+        
+        ' 2. Обычные одинарные кавычки '
+        .Replace What:="'", Replacement:="", LookAt:=xlPart
+        
+        ' 3. Кавычки-ёлочки « и » (часто встречаются в русских текстах)
+        .Replace What:="«", Replacement:="", LookAt:=xlPart
+        .Replace What:="»", Replacement:="", LookAt:=xlPart
+        
+        ' 4. Фигурные двойные кавычки “ и ” (копируются из Word/Web)
+        .Replace What:=ChrW(8220), Replacement:="", LookAt:=xlPart ' Левая “
+        .Replace What:=ChrW(8221), Replacement:="", LookAt:=xlPart ' Правая ”
+        
+        ' 5. Фигурные одинарные кавычки ‘ и ’
+        .Replace What:=ChrW(8216), Replacement:="", LookAt:=xlPart ' Левая ‘
+        .Replace What:=ChrW(8217), Replacement:="", LookAt:=xlPart ' Правая ’
+        
+    End With
+    
+End Sub
+
+Sub УбратьКавычки_Запуск()
+    Call УбратьКавычки2столбик   ' можно запускать через Alt+F8
+    
+    'CorrectionTable "a5"
+    'Name_Art_Prod
+End Sub
+
+
+Sub я_cleaning_NEW_lightpack_xml()
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+
+    ' Создаём новую книгу и берём её лист
+    Dim wb As Workbook
+    Set wb = Workbooks.Add
+    
+    Dim ws As Worksheet
+    Set ws = wb.ActiveSheet
+
+    ' Выбор XML-файла
+    Dim filePath As String
+    filePath = Application.GetOpenFilename("XML Files (*.xml), *.xml", , "Выберите XML-файл")
+    If filePath = "False" Then
+        MsgBox "Файл не выбран.", vbExclamation
+        GoTo CleanExit
+    End If
+
+
+    ' Парсинг XML
+    Dim xmlDoc As Object
+    Set xmlDoc = CreateObject("MSXML2.DOMDocument.6.0")
+    xmlDoc.async = False
+    xmlDoc.validateOnParse = False
+
+    If Not xmlDoc.Load(filePath) Then
+        MsgBox "Ошибка загрузки XML:" & vbCrLf & xmlDoc.parseError.Reason, vbCritical
+        GoTo CleanExit
+    End If
+
+    ' Извлечение НомерДок и ДатаДок из атрибутов <СвСчФакт>
+    Dim nodeSvSchFact As Object
+    Set nodeSvSchFact = xmlDoc.SelectSingleNode("//СвСчФакт")
+
+    Dim num(0 To 1) As String
+    If Not nodeSvSchFact Is Nothing Then
+        Dim attrNum As Object
+        Set attrNum = nodeSvSchFact.Attributes.getNamedItem("НомерДок")
+        If Not attrNum Is Nothing Then num(0) = Trim$(attrNum.text)
+
+        Dim attrDate As Object
+        Set attrDate = nodeSvSchFact.Attributes.getNamedItem("ДатаДок")
+        If Not attrDate Is Nothing Then
+            ' Дата уже в формате ДД.ММ.ГГГГ — конвертируем в YY-MM-DD
+            Dim rawDate As String, d As Date
+            rawDate = Trim$(attrDate.text)
+            On Error Resume Next
+            d = CDate(rawDate)
+            On Error GoTo 0
+            If Err.number = 0 Then
+                num(1) = Format$(d, "yy-mm-dd")
+            Else
+                ' Если CDate не справился, пробуем ручной разбор ДД.ММ.ГГГГ
+                If Len(rawDate) = 10 And Mid$(rawDate, 3, 1) = "." And Mid$(rawDate, 6, 1) = "." Then
+                    Dim dd As String, mm As String, yyyy As String
+                    dd = Left$(rawDate, 2)
+                    mm = Mid$(rawDate, 4, 2)
+                    yyyy = Right$(rawDate, 4)
+                    d = DateSerial(CLng(yyyy), CLng(mm), CLng(dd))
+                    num(1) = Format$(d, "yy-mm-dd")
+                Else
+                    num(1) = rawDate
+                End If
+            End If
+        End If
+    Else
+        num(0) = ""
+        num(1) = ""
+    End If
+
+    ' Очистка листа
+    With ws.Cells
+        .UnMerge
+        .Font.Size = 8
+        .RowHeight = 12.75
+        .EntireColumn.ColumnWidth = 1
+    End With
+    ws.Cells.ClearContents
+    ws.Cells.ClearFormats
+
+    ' Заголовки
+    Dim headers As Variant
+    headers = Array(, " ", "Наименование", "ШК", "Бренд", _
+                    "Арт", "Кол", "Кан", "Хим", "1м", "Цена", _
+                    "Сум", " ", "х1,3", "х1,5", "х1,65", " ")
+    Dim i As Long
+    For i = 1 To UBound(headers)
+        With ws.Cells(1, i)
+            .value = headers(i)
+            .Font.Size = 7
+            .HorizontalAlignment = xlCenter
+        End With
+    Next i
+
+    ' Сбор данных из <ТаблСчФакт>/<СведТов>
+    Dim rowsData As Collection
+    Set rowsData = New Collection
+
+    Dim nodesSvedTov As Object
+    Set nodesSvedTov = xmlDoc.SelectNodes("//ТаблСчФакт/СведТов")
+
+    Dim nd As Object, ndDop As Object, ndKiz As Object
+    Dim kizList As Collection, j As Long
+    Dim hasKiz As Boolean
+    
+    For Each nd In nodesSvedTov
+        Dim nameTov As String, codeTov As String
+        nameTov = GetAttrValue(nd, "НаимТов")
+        codeTov = GetAttrValue(nd, "КодТов")
+    
+        Dim qtyTov As Double, priceTov As Double
+        On Error Resume Next
+        qtyTov = CDbl(Replace$(GetAttrValue(nd, "КолТов"), ",", "."))
+        priceTov = CDbl(Replace$(GetAttrValue(nd, "СтТовУчНал"), ",", "."))
+        On Error GoTo 0
+        If qtyTov = 0 Then qtyTov = 1
+    
+        Dim barcode As String
+        barcode = ""
+    
+        ' 1. Приоритет: КИЗ
+        Set ndKiz = nd.SelectSingleNode(".//КИЗ")
+        If Not ndKiz Is Nothing Then
+            On Error Resume Next
+            barcode = Trim$(ndKiz.text)
+            On Error GoTo 0
+        End If
+    
+        ' 2. Если КИЗ нет — пробуем ГТИН
+        If barcode = "" Then
+            Set ndDop = nd.SelectSingleNode(".//ДопСведТов")
+            If Not ndDop Is Nothing Then
+                Dim gtAttr As Object
+                Set gtAttr = ndDop.Attributes.getNamedItem("ГТИН")
+                If Not gtAttr Is Nothing Then
+                    On Error Resume Next
+                    barcode = Trim$(gtAttr.text)
+                    On Error GoTo 0
+                End If
+            End If
+        End If
+    
+    
+        rowsData.Add Array( _
+            nameTov, _
+            codeTov, barcode, _
+            "", "", "", "", "", "", _
+            priceTov / qtyTov, _
+            priceTov _
+        )
+    Next nd
+
+    ' Выгрузка в Excel (со 2-й строки)
+    Dim r As Long, arrRow As Variant
+    r = 2
+    For Each arrRow In rowsData
+        ws.Cells(r, 2).value = arrRow(0) ' Наименование
+        ws.Cells(r, 3).value = arrRow(1) ' ШК (КИЗ/ГТИН)
+        ws.Cells(r, 4).value = arrRow(2) ' Бренд
+        ws.Cells(r, 5).value = arrRow(3) ' Арт
+        ws.Cells(r, 6).value = arrRow(4) ' Кол
+        ws.Cells(r, 10).value = arrRow(8) ' Цена (СтТовУчНал / КолТов)
+        ws.Cells(r, 11).value = arrRow(9) ' Сум (СтТовУчНал)
+        r = r + 1
+    Next arrRow
+
+    Dim lastRow As Long
+    lastRow = r - 1
+
+    If lastRow < 2 Then
+        MsgBox "Не найдено данных для выгрузки.", vbExclamation
+        GoTo CleanExit
+    End If
+
+    ' Твои вспомогательные процедуры
+    FilterRows "lightpack", lastRow
+    lastRow = ws.Cells(ws.rows.Count, 1).End(xlUp).Row
+
+    Call ChangeColorAndSize("lightpack", lastRow)
+
+    УбратьКавычки2столбик lastRow
+    lastRow = ws.Cells(ws.rows.Count, 2).End(xlUp).Row
+
+    Freeeeez
+
+    coefficienti "lightpack", lastRow
+
+    splitBarcodes_duplicateRows "lightpack"
+
+    Save_As "lightpack", num, lastRow
+
+CleanExit:
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+End Sub
+
+
